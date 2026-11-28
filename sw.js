@@ -1,5 +1,5 @@
-var CACHE = 'gtm-v1';
-var FILES = ['./', './index.html', './manifest.json'];
+var CACHE = 'gtm-v2';
+var FILES = ['./', './index.html', './manifest.json', './favicon.svg', './favicon.ico', './apple-touch-icon.png'];
 
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }));
