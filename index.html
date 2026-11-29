@@ -3,224 +3,202 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ゲームのデイリー・ウィークリー・イベント期限をオフライン対応＆クラウド同期でスマートに管理するタスク管理PWAアプリ">
+<meta name="theme-color" content="#2563eb">
 <title>ゲームタスク管理</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#4a90d9">
-<style>
-:root {
-  --primary: #4a90d9; --primary-dark: #357abd;
-  --success: #5cb85c; --danger: #d9534f; --warning: #f0ad4e;
-  --bg: #f4f6f9; --card: #fff; --text: #333; --muted: #888; --border: #ddd;
-  --overdue: #ffe0e0; --soon: #fff8e0;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
-header {
-  background: var(--primary); color: #fff; padding: 12px 16px;
-  display: flex; align-items: center; justify-content: space-between;
-  position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,.2);
-}
-header h1 { font-size: 18px; }
-.hbtns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.sync-status { font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: bold; }
-.sync-ok      { background: #e8f8e8; color: #2e7d32; }
-.sync-pending { background: #fff8e0; color: #b7770d; }
-.sync-offline { background: #fde8e8; color: #c0392b; }
-.tabs { display: flex; background: var(--primary-dark); }
-.tab { flex:1; padding:10px; text-align:center; color:rgba(255,255,255,.7); cursor:pointer; font-size:13px; border-bottom:3px solid transparent; transition:all .2s; }
-.tab.active { color:#fff; border-bottom-color:#fff; background:rgba(255,255,255,.1); }
-.page { display:none; padding:12px; max-width:600px; margin:0 auto; }
-.page.show { display:block; }
-.btn { padding:7px 14px; border:none; border-radius:6px; cursor:pointer; font-size:13px; font-weight:bold; transition:background .2s; }
-.btn-primary   { background:var(--primary);  color:#fff; } .btn-primary:hover   { background:var(--primary-dark); }
-.btn-success   { background:var(--success);  color:#fff; } .btn-success:hover   { background:#4cae4c; }
-.btn-danger    { background:var(--danger);   color:#fff; } .btn-danger:hover    { background:#c9302c; }
-.btn-secondary { background:#aaa; color:#fff; }             .btn-secondary:hover { background:#999; }
-.btn-warning   { background:var(--warning);  color:#fff; }
-.btn-white     { background:#fff; color:var(--primary); }
-.btn-sm { padding:4px 8px; font-size:12px; }
-.card { background:#fff; border-radius:10px; padding:14px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.1); }
-.form-group { margin-bottom:12px; }
-.form-group label { display:block; margin-bottom:4px; font-weight:bold; font-size:13px; color:#555; }
-.form-group input, .form-group select, .form-group textarea {
-  width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; background:#fff;
-}
-.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--primary); }
-.frow { display:flex; gap:8px; }
-.frow .form-group { flex:1; }
-.fi { flex:1; padding:7px 8px; font-size:13px; border:1px solid var(--border); border-radius:6px; background:#fff; }
-.filter-bar { background:#fff; border-radius:10px; padding:10px 12px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
-.tcard {
-  background:#fff; border-radius:10px; padding:12px 14px; margin-bottom:8px;
-  box-shadow:0 1px 4px rgba(0,0,0,.08); border-left:4px solid var(--primary); animation:fadeIn .2s ease;
-}
-.tcard.overdue { border-left-color:var(--danger);  background:var(--overdue); }
-.tcard.soon    { border-left-color:var(--warning); background:var(--soon); }
-.tcard.done    { border-left-color:#ccc; opacity:.75; }
-.ttitle { font-weight:bold; font-size:15px; margin-bottom:2px; }
-.tevent { color:#555; font-size:13px; margin-bottom:4px; }
-.tmeta  { font-size:12px; color:var(--muted); margin-bottom:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
-.tact   { display:flex; gap:6px; flex-wrap:wrap; }
-.dbadge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:bold; background:#e8f0fe; color:var(--primary); }
-.dbadge.overdue { background:#fde8e8; color:var(--danger); }
-.dbadge.soon    { background:#fef8e8; color:#c87000; }
-.dbadge.today   { background:#fff0e0; color:#d05000; }
-.badge { display:inline-block; padding:2px 7px; border-radius:20px; font-size:11px; font-weight:bold; }
-.badge-r { background:#e8f8e8; color:#2e7d32; }
-.badge-o { background:#e8f0fe; color:#1a56b0; }
-.overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:200; align-items:center; justify-content:center; }
-.overlay.show { display:flex; }
-.modal { background:#fff; border-radius:14px; padding:20px; width:92%; max-width:480px; max-height:90vh; overflow-y:auto; }
-.mhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-.mhead h2 { font-size:17px; }
-.xbtn { background:none; border:none; font-size:22px; cursor:pointer; color:#888; line-height:1; }
-.dl-area { background:#f8f9fa; border-radius:6px; padding:10px; margin-top:4px; }
-.cal-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.cal-nav h3 { font-size:16px; }
-.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
-.cal-hd { text-align:center; font-size:11px; font-weight:bold; padding:4px; color:#888; }
-.cal-hd.sun { color:#d9534f; } .cal-hd.sat { color:#4a90d9; }
-.cal-cell {
-  height:72px; overflow:hidden; background:#fff; border-radius:6px; padding:3px;
-  border:1px solid var(--border); cursor:pointer; transition:background .15s;
-  display:flex; flex-direction:column;
-}
-.cal-cell:hover { background:#f0f4ff; }
-.cal-cell.empty { background:transparent; border-color:transparent; cursor:default; pointer-events:none; }
-.cal-cell.today { border-color:var(--primary); background:#eef4ff; }
-.cal-cell.hastask { background:#f0f7ff; }
-.cal-cell.today.hastask { background:#e0ebff; }
-.cal-dn { font-size:11px; font-weight:bold; text-align:right; padding:1px 2px; flex-shrink:0; }
-.cal-dn.sun { color:#d9534f; } .cal-dn.sat { color:#4a90d9; }
-.cal-dots { flex:1; overflow:hidden; min-height:0; }
-.cal-dot { font-size:10px; line-height:1.4; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:3px; padding:0 2px; margin-bottom:1px; }
-.cal-dot.overdue { background:#fde8e8; color:#c0392b; }
-.cal-dot.soon    { background:#fef8e0; color:#b7770d; }
-.cal-dot.normal  { background:#e8f0fe; color:#1a56b0; }
-.cal-dot.done    { background:#e8f8e8; color:#2e7d32; }
-.cal-more { font-size:10px; color:#aaa; flex-shrink:0; padding:0 2px; }
-.mitem { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); }
-.mitem:last-child { border-bottom:none; }
-.mitem-name { flex:1; }
-.mitem-sub  { font-size:11px; color:var(--muted); }
-.chk-item { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); cursor:pointer; }
-.chk-item:last-child { border-bottom:none; }
-.chk-item input[type=checkbox] { width:auto; }
-textarea.expbox { height:120px; font-size:11px; font-family:monospace; resize:vertical; width:100%; padding:8px; border:1px solid var(--border); border-radius:6px; }
-.empty-state { text-align:center; padding:40px 20px; color:var(--muted); }
-.empty-state .eicon { font-size:48px; margin-bottom:10px; }
-.sec-title { font-size:15px; font-weight:bold; color:var(--primary); margin-bottom:10px; }
-.login-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; gap:16px; padding:20px; }
-.login-wrap h2 { font-size:20px; color:var(--primary); }
-.login-wrap p  { color:var(--muted); font-size:13px; text-align:center; }
-@keyframes fadeIn { from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);} }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<header>
-  <h1>🎮 ゲームタスク管理</h1>
-  <div class="hbtns">
-    <span class="sync-status sync-offline" id="syncStatus">● オフライン</span>
-    <button class="btn btn-white btn-sm" onclick="openMasterModal()">マスタ</button>
-    <button class="btn btn-white btn-sm" onclick="openIEModal()">入出力</button>
-    <button class="btn btn-white btn-sm" onclick="doSignOut()">ログアウト</button>
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">🎮</span>
+      <h1>ゲームタスク管理</h1>
+    </div>
+    <div class="header-actions">
+      <span class="sync-pill sync-offline" id="syncStatus" title="同期状態">
+        <span class="sync-dot"></span>
+        <span class="sync-text">オフライン</span>
+      </span>
+      <button type="button" class="icon-btn" id="themeToggleBtn" title="テーマ切替" aria-label="テーマ切替">🌗</button>
+      <button type="button" class="icon-btn" id="notifBtn" title="リマインダー通知設定" aria-label="リマインダー通知設定">
+        🔔
+        <span class="notif-dot" id="notifActiveDot" style="display:none"></span>
+      </button>
+      <button type="button" class="icon-btn" id="masterBtn" title="タイトルマスタ管理" aria-label="タイトルマスタ管理">🗂️</button>
+      <button type="button" class="icon-btn" id="ieBtn" title="インポート / エクスポート" aria-label="インポート / エクスポート">📦</button>
+      <button type="button" class="icon-btn" id="authActionBtn" title="アカウント" aria-label="アカウント">🔑</button>
+    </div>
   </div>
+  <nav class="tabs-wrap" id="tabsWrap" style="display:none" aria-label="メインナビゲーション">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="task" role="tab">
+        <span>📋 タスク</span>
+        <span class="tab-count" id="tabTaskCount">0</span>
+      </button>
+      <button type="button" class="tab" data-tab="cal" role="tab">
+        <span>📅 カレンダー</span>
+      </button>
+      <button type="button" class="tab" data-tab="done" role="tab">
+        <span>✅ 完了</span>
+        <span class="tab-count" id="tabDoneCount">0</span>
+      </button>
+    </div>
+  </nav>
 </header>
 
-<div class="tabs">
-  <div class="tab active" onclick="switchTab('task')">📋 タスク</div>
-  <div class="tab"        onclick="switchTab('cal')">📅 カレンダー</div>
-  <div class="tab"        onclick="switchTab('done')">✅ 完了</div>
-</div>
-
-<!-- ログイン画面 -->
-<div id="loginPage" class="login-wrap">
-  <div style="font-size:48px">🎮</div>
-  <h2>ゲームタスク管理</h2>
-  <p>Googleアカウントでログインすると<br>複数端末でリアルタイム同期されます</p>
-  <button class="btn btn-primary" style="padding:12px 32px;font-size:15px" onclick="doSignIn()">Googleでログイン</button>
-</div>
-
-<!-- メインアプリ -->
-<div id="appRoot" style="display:none">
-
-<div id="page-task" class="page show">
-  <button class="btn btn-primary" style="width:100%;margin-bottom:12px;padding:12px" onclick="openTaskModal(null)">＋ 新規タスク追加</button>
-  <div class="filter-bar">
-    <div class="frow" style="margin-bottom:6px">
-      <input type="text" id="fText" class="fi" placeholder="🔍 検索" oninput="renderTasks()" style="width:100%">
+<main class="main-container">
+  <!-- ログイン / 開始画面 -->
+  <section id="loginPage" class="login-wrap">
+    <div class="login-icon" aria-hidden="true">🎮</div>
+    <h2>ゲームタスク管理</h2>
+    <p>ゲームのデイリー・イベント期限をすっきり管理。<br>Googleログインで複数端末とリアルタイム同期、<br>またはログインなしでオフライン利用もできます。</p>
+    <div class="login-actions">
+      <button type="button" class="btn btn-primary btn-lg btn-block" id="googleSignInBtn">Googleでログインして同期</button>
+      <div class="login-divider">または</div>
+      <button type="button" class="btn btn-ghost btn-lg btn-block" id="localModeBtn">ログインせずオフラインで使う</button>
     </div>
-    <div class="frow">
-      <select id="fTitle"  class="fi" onchange="renderTasks()"></select>
-      <select id="fRepeat" class="fi" onchange="renderTasks()">
-        <option value="">全種類</option>
-        <option value="once">1回のみ</option>
-        <option value="repeat">繰り返し</option>
-      </select>
-      <select id="fSort" class="fi" onchange="onSortChange()">
-        <option value="deadline">期限順</option>
-        <option value="title">タイトル順</option>
-        <option value="created">登録順</option>
-        <option value="manual">手動</option>
-      </select>
-    </div>
-  </div>
-  <div id="taskList"><div style="text-align:center;padding:40px;color:#aaa">読み込み中...</div></div>
-</div>
+  </section>
 
-<div id="page-cal" class="page">
-  <div class="card">
-    <div class="cal-nav">
-      <button class="btn btn-secondary btn-sm" onclick="calMove(-1)">◀</button>
-      <h3 id="calLabel"></h3>
-      <button class="btn btn-secondary btn-sm" onclick="calMove(1)">▶</button>
-    </div>
-    <div class="cal-grid" id="calGrid"></div>
-  </div>
-  <div id="calDetail" class="card" style="display:none">
-    <div class="sec-title" id="calDetailTitle"></div>
-    <div id="calDetailBody"></div>
-  </div>
-</div>
+  <!-- メインアプリ -->
+  <div id="appRoot" style="display:none">
 
-<div id="page-done" class="page">
-  <div class="filter-bar">
-    <div class="frow">
-      <input type="text" id="fDoneText" class="fi" placeholder="🔍 検索" oninput="renderDone()">
-      <select id="fDoneSort" class="fi" onchange="renderDone()">
-        <option value="completedAt">完了日順</option>
-        <option value="deadline">期限順</option>
-        <option value="title">タイトル順</option>
-      </select>
-    </div>
-  </div>
-  <div id="doneList"></div>
-</div>
+    <!-- タスクタブ -->
+    <section id="page-task" class="page show">
+      <div class="summary-card" aria-label="今日のサマリー">
+        <div class="summary-top">
+          <span class="summary-heading">今日の進捗</span>
+          <span class="summary-progress-text" id="summaryProgressText">読み込み中...</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+        <div class="summary-pills">
+          <button type="button" class="stat-pill pill-overdue" data-qfilter="overdue" id="pillOverdue">
+            <div class="stat-num" id="sumOverdue">0</div>
+            <div class="stat-label">期限超過</div>
+          </button>
+          <button type="button" class="stat-pill pill-today" data-qfilter="today" id="pillToday">
+            <div class="stat-num" id="sumToday">0</div>
+            <div class="stat-label">今日まで</div>
+          </button>
+          <button type="button" class="stat-pill pill-soon" data-qfilter="soon" id="pillSoon">
+            <div class="stat-num" id="sumSoon">0</div>
+            <div class="stat-label">3日以内</div>
+          </button>
+          <button type="button" class="stat-pill" data-qfilter="" id="pillAll">
+            <div class="stat-num" id="sumAll">0</div>
+            <div class="stat-label">すべて</div>
+          </button>
+        </div>
+      </div>
 
-</div><!-- /appRoot -->
+      <button type="button" class="btn btn-primary btn-lg btn-block add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
+
+      <div class="filter-bar">
+        <div class="search-row">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="fText" class="search-input" placeholder="タイトル・イベント・メモを検索">
+          <button type="button" class="search-clear" id="fTextClear" aria-label="検索をクリア">✕</button>
+        </div>
+        <div class="frow">
+          <select id="fTitle" class="fi" aria-label="タイトル絞り込み"></select>
+          <select id="fRepeat" class="fi" aria-label="種類絞り込み">
+            <option value="">全種類</option>
+            <option value="once">1回のみ</option>
+            <option value="repeat">繰り返し</option>
+          </select>
+          <select id="fSort" class="fi" aria-label="並び順">
+            <option value="deadline">期限順</option>
+            <option value="title">タイトル順</option>
+            <option value="created">登録順</option>
+            <option value="manual">手動（ドラッグ）</option>
+          </select>
+        </div>
+        <div class="filter-meta" id="filterMeta" style="display:none">
+          <span id="filterCountText"></span>
+          <button type="button" class="filter-reset-btn" id="filterResetBtn">フィルタ解除</button>
+        </div>
+      </div>
+
+      <div id="taskList">
+        <div class="empty-state"><div class="etitle">読み込み中...</div></div>
+      </div>
+    </section>
+
+    <!-- カレンダータブ -->
+    <section id="page-cal" class="page">
+      <div class="card">
+        <div class="cal-nav">
+          <div class="cal-nav-left">
+            <button type="button" class="btn btn-ghost btn-sm" id="calPrevBtn" aria-label="前月">◀</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="calTodayBtn">今日</button>
+          </div>
+          <h3 id="calLabel"></h3>
+          <div class="cal-nav-right">
+            <button type="button" class="btn btn-ghost btn-sm" id="calNextBtn" aria-label="翌月">▶</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div id="calDetail" class="card" style="display:none">
+        <div class="cal-detail-head">
+          <div class="sec-title" id="calDetailTitle"></div>
+          <button type="button" class="btn btn-soft-primary btn-sm" id="calAddTaskBtn">＋ この日に追加</button>
+        </div>
+        <div id="calDetailBody"></div>
+      </div>
+    </section>
+
+    <!-- 完了タブ -->
+    <section id="page-done" class="page">
+      <div class="filter-bar">
+        <div class="search-row">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="text" id="fDoneText" class="search-input" placeholder="完了済みタスク・メモを検索">
+          <button type="button" class="search-clear" id="fDoneTextClear" aria-label="検索をクリア">✕</button>
+        </div>
+        <div class="frow">
+          <select id="fDoneSort" class="fi" aria-label="完了タスクの並び順">
+            <option value="completedAt">完了日順</option>
+            <option value="deadline">期限順</option>
+            <option value="title">タイトル順</option>
+          </select>
+        </div>
+      </div>
+      <div id="doneList"></div>
+    </section>
+
+  </div>
+</main>
 
 <!-- タスク追加/編集モーダル -->
-<div class="overlay" id="taskModal">
+<div class="overlay" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
   <div class="modal">
     <div class="mhead">
       <h2 id="taskModalTitle">新規タスク追加</h2>
-      <button class="xbtn" onclick="closeModal('taskModal')">✕</button>
+      <button type="button" class="xbtn" data-close-modal="taskModal" aria-label="閉じる">✕</button>
     </div>
     <div class="form-group">
-      <label>タイトル（マスタから選択）</label>
+      <label for="inTitle">タイトル（マスタから選択）</label>
       <select id="inTitle"></select>
     </div>
     <div class="form-group">
-      <label>イベント名</label>
-      <input type="text" id="inEvent" placeholder="イベント名を入力">
+      <label for="inEvent">イベント名</label>
+      <input type="text" id="inEvent" placeholder="例: デイリー消化、期間限定イベント">
     </div>
     <div class="form-group">
-      <label>期限の種類</label>
-      <select id="inDlType" onchange="renderDlInputs()">
+      <label for="inDlType">期限の種類</label>
+      <select id="inDlType">
         <option value="date">日付指定</option>
         <option value="days">〇日後</option>
         <option value="weekday">曜日（繰り返し）</option>
@@ -231,1113 +209,167 @@ textarea.expbox { height:120px; font-size:11px; font-family:monospace; resize:ve
     </div>
     <div class="dl-area" id="dlArea"></div>
     <div class="form-group" style="margin-top:12px">
-      <label>メモ（任意）</label>
-      <textarea id="inMemo" rows="2" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px"></textarea>
+      <label for="inMemo">メモ（任意）</label>
+      <textarea id="inMemo" rows="2" placeholder="報酬や進捗メモなど"></textarea>
     </div>
     <div class="frow" style="margin-top:16px">
-      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('taskModal')">キャンセル</button>
-      <button class="btn btn-primary"   style="flex:2" id="saveTaskBtn">保存</button>
+      <button type="button" class="btn btn-ghost" data-close-modal="taskModal">キャンセル</button>
+      <button type="button" class="btn btn-primary" id="saveTaskBtn" style="flex:2">保存</button>
     </div>
   </div>
 </div>
 
 <!-- マスタ管理モーダル -->
-<div class="overlay" id="masterModal">
+<div class="overlay" id="masterModal" role="dialog" aria-modal="true">
   <div class="modal">
     <div class="mhead">
-      <h2>🗂 タイトルマスタ</h2>
-      <button class="xbtn" onclick="closeModal('masterModal')">✕</button>
+      <h2>🗂️ タイトルマスタ</h2>
+      <button type="button" class="xbtn" data-close-modal="masterModal" aria-label="閉じる">✕</button>
     </div>
     <div id="masterListEl"></div>
-    <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="openMasterEditModal(null)">＋ 新規追加</button>
+    <button type="button" class="btn btn-primary btn-block" id="addMasterBtn" style="margin-top:14px">＋ 新規タイトル追加</button>
   </div>
 </div>
 
 <!-- マスタ編集モーダル -->
-<div class="overlay" id="masterEditModal">
+<div class="overlay" id="masterEditModal" role="dialog" aria-modal="true" aria-labelledby="masterEditTitle">
   <div class="modal">
     <div class="mhead">
       <h2 id="masterEditTitle">マスタ追加</h2>
-      <button class="xbtn" onclick="closeModal('masterEditModal')">✕</button>
+      <button type="button" class="xbtn" data-close-modal="masterEditModal" aria-label="閉じる">✕</button>
     </div>
     <div class="form-group">
-      <label>タイトル名</label>
+      <label for="meName">タイトル名</label>
       <input type="text" id="meName" placeholder="ゲーム名など">
     </div>
     <div class="form-group">
-      <label>期限時刻（1日の切り替わり時刻）</label>
-      <input type="time" id="meTime" value="04:00">
+      <label>テーマカラー</label>
+      <div class="color-swatches" id="colorSwatches"></div>
     </div>
     <div class="form-group">
-      <label>完了タスクの自動削除</label>
-      <select id="meAutoDel">
-        <option value="0">削除しない</option>
-        <option value="1">1日後</option>
-        <option value="3">3日後</option>
-        <option value="7">7日後</option>
-        <option value="14">14日後</option>
-        <option value="30">30日後</option>
-        <option value="90">90日後</option>
-      </select>
+      <label for="meIcon">アイコン（絵文字）</label>
+      <input type="text" id="meIcon" maxlength="4" placeholder="🎮">
+      <div class="emoji-picks" id="emojiPicks"></div>
+    </div>
+    <div class="frow">
+      <div class="form-group">
+        <label for="meTime">期限時刻（リセット時刻）</label>
+        <input type="time" id="meTime" value="04:00">
+      </div>
+      <div class="form-group">
+        <label for="meAutoDel">完了タスクの自動削除</label>
+        <select id="meAutoDel">
+          <option value="0">削除しない</option>
+          <option value="1">1日後</option>
+          <option value="3">3日後</option>
+          <option value="7">7日後</option>
+          <option value="14">14日後</option>
+          <option value="30">30日後</option>
+          <option value="90">90日後</option>
+        </select>
+      </div>
     </div>
     <div class="frow" style="margin-top:16px">
-      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('masterEditModal')">キャンセル</button>
-      <button class="btn btn-primary"   style="flex:2" id="saveMasterBtn">保存</button>
+      <button type="button" class="btn btn-ghost" data-close-modal="masterEditModal">キャンセル</button>
+      <button type="button" class="btn btn-primary" id="saveMasterBtn" style="flex:2">保存</button>
     </div>
   </div>
 </div>
 
-<!-- インポート/エクスポートモーダル -->
-<div class="overlay" id="ieModal">
+<!-- インポート / エクスポートモーダル -->
+<div class="overlay" id="ieModal" role="dialog" aria-modal="true">
   <div class="modal">
     <div class="mhead">
       <h2>📦 インポート / エクスポート</h2>
-      <button class="xbtn" onclick="closeModal('ieModal')">✕</button>
+      <button type="button" class="xbtn" data-close-modal="ieModal" aria-label="閉じる">✕</button>
     </div>
-    <div class="sec-title" style="font-size:13px;margin-bottom:6px">対象データ</div>
+    <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">対象データ</div>
     <div>
-      <label class="chk-item"><input type="checkbox" id="chkTasks"    checked> 未完了タスク</label>
-      <label class="chk-item"><input type="checkbox" id="chkDone"     checked> 完了済みタスク</label>
-      <label class="chk-item"><input type="checkbox" id="chkMasters"  checked> タイトルマスタ</label>
+      <label class="chk-item"><input type="checkbox" id="chkTasks" checked> 未完了タスク</label>
+      <label class="chk-item"><input type="checkbox" id="chkDone" checked> 完了済みタスク</label>
+      <label class="chk-item"><input type="checkbox" id="chkMasters" checked> タイトルマスタ</label>
       <label class="chk-item"><input type="checkbox" id="chkSettings" checked> 並び順・設定</label>
     </div>
-    <div class="frow" style="margin:12px 0">
-      <button class="btn btn-success" style="flex:1" onclick="doExport()">📤 エクスポート</button>
-      <button class="btn btn-warning" style="flex:1" onclick="showImport()">📥 インポート</button>
+    <div class="frow" style="margin:14px 0">
+      <button type="button" class="btn btn-success" id="doExportBtn">📤 エクスポート</button>
+      <button type="button" class="btn btn-warning" id="showImportBtn">📥 インポート</button>
     </div>
     <div id="exportSection" style="display:none">
-      <label style="font-weight:bold;font-size:13px;display:block;margin-bottom:4px">エクスポートデータ</label>
+      <label for="exportBox" style="font-weight:600;font-size:12px;display:block;margin-bottom:4px">エクスポートデータ</label>
       <textarea class="expbox" id="exportBox" readonly></textarea>
-      <button class="btn btn-primary btn-sm" style="margin-top:6px;width:100%" onclick="copyExport()">📋 コピー</button>
+      <div class="frow" style="margin-top:8px">
+        <button type="button" class="btn btn-primary btn-sm" id="copyExportBtn">📋 コピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="downloadExportBtn">💾 JSON保存</button>
+      </div>
     </div>
     <div id="importSection" style="display:none">
-      <label style="font-weight:bold;font-size:13px;display:block;margin-bottom:4px">データを貼り付け</label>
+      <label for="importBox" style="font-weight:600;font-size:12px;display:block;margin-bottom:4px">JSONを貼り付け、またはファイルを選択</label>
+      <input type="file" id="importFileInput" accept=".json,application/json" style="margin-bottom:8px;font-size:12px">
       <textarea class="expbox" id="importBox" placeholder="JSONを貼り付け"></textarea>
-      <div class="frow" style="margin-top:8px;gap:8px">
+      <div class="frow" style="margin-top:8px">
         <select id="importMode" class="fi">
-          <option value="merge">マージ</option>
+          <option value="merge">マージ（追加）</option>
           <option value="overwrite">上書き</option>
         </select>
-        <button class="btn btn-danger" onclick="doImport()">実行</button>
+        <button type="button" class="btn btn-danger" id="doImportBtn">実行</button>
       </div>
     </div>
   </div>
 </div>
 
-<script type="module">
-import { initializeApp }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getDatabase, ref, runTransaction, onValue, off }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-
-// ================================================================
-// Firebase設定
-// ================================================================
-var firebaseConfig = {
-  apiKey: "AIzaSyDchC6KiNnUM5oPQoziUZBMq4Dc52T2ntc",
-  authDomain: "game-task-manager.firebaseapp.com",
-  databaseURL: "https://game-task-manager-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "game-task-manager",
-  storageBucket: "game-task-manager.firebasestorage.app",
-  messagingSenderId: "293416562316",
-  appId: "1:293416562316:web:6ed8979ce936b9994b55a9"
-};
-
-var app      = initializeApp(firebaseConfig);
-var auth     = getAuth(app);
-var database = getDatabase(app);
-
-var currentUser    = null;
-var dbListenerRef  = null;
-var saveTimer      = null;
-var myWriteVersion = null;
-var lastSyncedData = { tasks:[], done:[], masters:[], settings:{} };
-
-// ================================================================
-// アプリ状態
-// ================================================================
-var tasks      = [];
-var doneTasks  = [];
-var masters    = [];
-var settings   = { sortKey:'deadline', manualOrder:[] };
-var currentTab = 'task';
-var editingId  = null;
-var editingMasterIdx = null;
-var calYear, calMonth;
-
-// ================================================================
-// 認証
-// ================================================================
-window.doSignIn = function() {
-  var provider = new GoogleAuthProvider();
-  signInWithPopup(auth, provider).catch(function(e) {
-    alert('ログインに失敗しました: ' + e.message);
-  });
-};
-
-window.doSignOut = function() {
-  if (!confirm('ログアウトしますか？')) return;
-  if (dbListenerRef) { off(dbListenerRef); dbListenerRef = null; }
-  fbSignOut(auth);
-};
-
-onAuthStateChanged(auth, function(user) {
-  if (user) {
-    currentUser = user;
-    document.getElementById('loginPage').style.display = 'none';
-    document.getElementById('appRoot').style.display   = 'block';
-    startSync();
-  } else {
-    currentUser = null;
-    if (dbListenerRef) { off(dbListenerRef); dbListenerRef = null; }
-    document.getElementById('loginPage').style.display = 'flex';
-    document.getElementById('appRoot').style.display   = 'none';
-    setSyncStatus('offline');
-  }
-});
-
-// ================================================================
-// Firebase同期
-// ================================================================
-function getUserRef() {
-  return ref(database, 'users/' + currentUser.uid);
-}
-
-function startSync() {
-  if (dbListenerRef) off(dbListenerRef);
-  dbListenerRef = getUserRef();
-  setSyncStatus('pending');
-
-  onValue(dbListenerRef, function(snapshot) {
-    var data = snapshot.val();
-
-    if (!data) {
-      tasks     = [];
-      doneTasks = [];
-      masters   = getDefaultMasters();
-      settings  = { sortKey:'deadline', manualOrder:[] };
-      lastSyncedData = makeSyncSnapshot();
-      renderAll();
-      writeToFirebase();
-      return;
-    }
-
-    // 自分の書き込みへの折り返しはスキップ
-    if (data._ver && data._ver === myWriteVersion) {
-      setSyncStatus('ok');
-      return;
-    }
-
-    // 別端末からの更新または初回受信
-    tasks     = Array.isArray(data.tasks)   ? data.tasks   : [];
-    doneTasks = Array.isArray(data.done)    ? data.done    : [];
-    masters   = Array.isArray(data.masters) ? data.masters : getDefaultMasters();
-    settings  = data.settings || { sortKey:'deadline', manualOrder:[] };
-    if (!Array.isArray(settings.manualOrder)) settings.manualOrder = [];
-    lastSyncedData = makeSyncSnapshot();
-
-    // _nextDeadlineをメモリ上で復元し、旧形式の「〇日後」タスクを実期限日に移行
-    var migratedDaysDeadline = false;
-    tasks.forEach(function(t) {
-      if (migrateDaysDeadline(t)) migratedDaysDeadline = true;
-      if (isRepeat(t)) {
-        var base = t._completedUntil
-          ? t._completedUntil
-          : toDateStr(new Date(new Date() - 86400000));
-        t._nextDeadline = calcNext(t, base);
-      }
-    });
-
-    // 自動削除・繰り返しリセット・旧形式の移行で変化があればFirebaseに書き戻す
-    var needSave = migratedDaysDeadline || checkAutoDelAndReset();
-    if (needSave) {
-      writeToFirebase();
-    } else {
-      setSyncStatus('ok');
-    }
-
-    renderAll();
-  }, function(e) {
-    console.error('Firebase read error:', e);
-    setSyncStatus('offline');
-  });
-
-  window.addEventListener('online',  function() { setSyncStatus('ok'); });
-  window.addEventListener('offline', function() { setSyncStatus('offline'); });
-}
-
-// デバウンス付き保存（300ms）
-function save() {
-  setSyncStatus('pending');
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(writeToFirebase, 300);
-}
-
-// undefinedを再帰的に除去
-function stripUndefined(obj) {
-  if (Array.isArray(obj)) {
-    return obj.map(stripUndefined);
-  }
-  if (obj !== null && typeof obj === 'object') {
-    var result = {};
-    Object.keys(obj).forEach(function(k) {
-      if (obj[k] !== undefined) {
-        result[k] = stripUndefined(obj[k]);
-      }
-    });
-    return result;
-  }
-  return obj;
-}
-
-function cleanTaskForSync(t) {
-  var c = Object.assign({}, t);
-  delete c._nextDeadline;
-  return c;
-}
-
-function cloneSyncValue(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function sameSyncValue(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function makeSyncSnapshot() {
-  return {
-    tasks: cloneSyncValue(tasks.map(cleanTaskForSync)),
-    done: cloneSyncValue(doneTasks),
-    masters: cloneSyncValue(masters),
-    settings: cloneSyncValue(settings),
-  };
-}
-
-function mapByKey(list, key) {
-  var map = {};
-  (list || []).forEach(function(item) {
-    if (item && item[key] != null) map[item[key]] = item;
-  });
-  return map;
-}
-
-// 基準データとの差分だけを最新のリモートデータへ反映する
-function mergeCollection(remoteList, localList, baseList, key) {
-  var result = mapByKey(remoteList, key);
-  var base = mapByKey(baseList, key);
-  var local = mapByKey(localList, key);
-
-  Object.keys(base).forEach(function(id) {
-    if (!local[id]) delete result[id];
-  });
-  Object.keys(local).forEach(function(id) {
-    if (!base[id] || !sameSyncValue(local[id], base[id])) result[id] = local[id];
-  });
-  return Object.keys(result).map(function(id) { return result[id]; });
-}
-
-function writeToFirebase() {
-  if (!currentUser) return;
-
-  var ver = genId();
-  myWriteVersion = ver;
-  var localData = makeSyncSnapshot();
-  var baseData = lastSyncedData || { tasks:[], done:[], masters:[], settings:{} };
-
-  runTransaction(getUserRef(), function(remoteData) {
-    if (!remoteData) {
-      return stripUndefined({
-        tasks: localData.tasks, done: localData.done, masters: localData.masters,
-        settings: localData.settings, updatedAt: new Date().toISOString(), _ver: ver,
-      });
-    }
-
-    var merged = Object.assign({}, remoteData);
-    merged.tasks = mergeCollection(remoteData.tasks, localData.tasks, baseData.tasks, 'id');
-    merged.done = mergeCollection(remoteData.done, localData.done, baseData.done, 'id');
-    merged.masters = mergeCollection(remoteData.masters, localData.masters, baseData.masters, 'name');
-    if (!sameSyncValue(localData.settings, baseData.settings)) merged.settings = localData.settings;
-    merged.updatedAt = new Date().toISOString();
-    merged._ver = ver;
-    return stripUndefined(merged);
-  })
-    .then(function() { setSyncStatus('ok'); })
-    .catch(function(e) {
-      console.error('write error:', e);
-      setSyncStatus('offline');
-      myWriteVersion = null;
-    });
-}
-
-function setSyncStatus(state) {
-  var el = document.getElementById('syncStatus');
-  if      (state==='ok')      { el.className='sync-status sync-ok';      el.textContent='● 同期済み'; }
-  else if (state==='pending') { el.className='sync-status sync-pending'; el.textContent='● 同期中...'; }
-  else                        { el.className='sync-status sync-offline';  el.textContent='● オフライン'; }
-}
-
-// ================================================================
-// 自動削除＋繰り返しリセット（変化があったかをboolで返す）
-// ================================================================
-function checkAutoDelAndReset() {
-  var now   = new Date();
-  var today = todayStr();
-  var prevDoneLen      = doneTasks.length;
-  var prevCompletedUntil = tasks.map(function(t){ return t._completedUntil||''; }).join(',');
-
-  // 自動削除
-  doneTasks = doneTasks.filter(function(e) {
-    var master = getMasterByTitle(e.title);
-    var days   = master.autoDeleteDays || 0;
-    if (!days || !e.completedAt) return true;
-    return (now - new Date(e.completedAt)) / 86400000 < days;
-  });
-
-  // 繰り返しリセット（期限を過ぎた完了エントリを削除し次回期限を更新）
-  doneTasks = doneTasks.filter(function(e) {
-    if (!e.isRepeat) return true;
-    var master = getMasterByTitle(e.title);
-    if (e.deadline && deadlineDiff(e.deadline, master.deadlineTime) < 0) {
-      var orig = tasks.find(function(t){ return t.id === e.taskId; });
-      if (orig) {
-        orig._completedUntil = e.deadline;
-        orig._nextDeadline   = calcNext(orig, e.deadline);
-      }
-      return false;
-    }
-    return true;
-  });
-
-  var afterCompletedUntil = tasks.map(function(t){ return t._completedUntil||''; }).join(',');
-  return doneTasks.length !== prevDoneLen || prevCompletedUntil !== afterCompletedUntil;
-}
-
-// ================================================================
-// ユーティリティ
-// ================================================================
-function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
-
-function toDateStr(d) {
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-}
-function parseDate(s) {
-  if(!s) return null; var p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]);
-}
-function todayStr() { return toDateStr(new Date()); }
-
-function deadlineDiff(dateStr, deadlineTime) {
-  var now=new Date(), cutH=0, cutM=0;
-  if(deadlineTime){ var p=deadlineTime.split(':'); cutH=+p[0]; cutM=+p[1]; }
-  var dlDate=parseDate(dateStr); if(!dlDate) return null;
-  return new Date(dlDate.getFullYear(),dlDate.getMonth(),dlDate.getDate(),cutH,cutM,0).getTime() - now.getTime();
-}
-
-function fmtDiff(ms) {
-  if(ms===null) return '';
-  if(ms<0){
-    var abs=Math.abs(ms), d=Math.floor(abs/86400000), hh=Math.floor((abs%86400000)/3600000);
-    return d>0 ? d+'日'+hh+'時間超過' : hh+'時間超過';
-  }
-  var d=Math.floor(ms/86400000), hh=Math.floor((ms%86400000)/3600000);
-  if(d>0) return 'あと'+d+'日'+hh+'時間';
-  if(hh>0) return 'あと'+hh+'時間';
-  return 'まもなく';
-}
-
-function fmtDate(ds) {
-  if(!ds) return '';
-  var d=parseDate(ds), dow=['日','月','火','水','木','金','土'][d.getDay()];
-  return (d.getMonth()+1)+'/'+d.getDate()+'（'+dow+'）';
-}
-
-var WD = ['日','月','火','水','木','金','土'];
-
-function h(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function getDefaultMasters() {
-  return [
-    {name:'ゲームA',deadlineTime:'04:00',autoDeleteDays:0},
-    {name:'ゲームB',deadlineTime:'04:00',autoDeleteDays:0},
-    {name:'ゲームC',deadlineTime:'04:00',autoDeleteDays:0},
-  ];
-}
-
-function getMasterByTitle(title) {
-  return masters.find(function(m){ return m.name===title; }) || {name:title,deadlineTime:'00:00',autoDeleteDays:0};
-}
-
-// 旧形式の「〇日後」タスクに実期限日を補完する
-function migrateDaysDeadline(t) {
-  if (t.dlType !== 'days' || t.dlDate) return false;
-  var baseDate = t.createdAt ? new Date(t.createdAt) : new Date();
-  baseDate.setHours(0, 0, 0, 0);
-  baseDate.setDate(baseDate.getDate() + (t.dlDays || 0));
-  t.dlDate = toDateStr(baseDate);
-  return true;
-}
-
-// ================================================================
-// 繰り返し判定・期限計算
-// ================================================================
-function isRepeat(t) {
-  return ['weekday','monthday','interval','weeks'].indexOf(t.dlType) !== -1;
-}
-
-function nextWeekday(base, targetDow) {
-  var d=parseDate(base); d.setDate(d.getDate()+1);
-  while(d.getDay()!==targetDow) d.setDate(d.getDate()+1);
-  return toDateStr(d);
-}
-function nextMonthday(base, dayNum) {
-  var d=parseDate(base); d.setDate(d.getDate()+1);
-  for(var i=0;i<14;i++){
-    var y=d.getFullYear(), mo=d.getMonth(), target;
-    if(dayNum===0){ target=new Date(y,mo+1,0); }
-    else{ var last=new Date(y,mo+1,0).getDate(); target=new Date(y,mo,Math.min(dayNum,last)); }
-    if(toDateStr(target)>=toDateStr(d)) return toDateStr(target);
-    d=new Date(y,mo+1,1);
-  }
-  return null;
-}
-function nextInterval(base, startStr, interval) {
-  var start=parseDate(startStr), b=parseDate(base);
-  var diff=Math.ceil((b-start)/86400000);
-  if(diff<0) return toDateStr(start);
-  var rem=diff%interval, add=rem===0?interval:interval-rem; // ← 0 を interval に修正
-  var next=new Date(b); next.setDate(next.getDate()+add);
-  return toDateStr(next);
-}
-
-function calcNext(t, base) {
-  if(t.dlType==='weekday')  return nextWeekday(base, t.dlWeekday);
-  if(t.dlType==='monthday') return nextMonthday(base, t.dlMonthday);
-  if(t.dlType==='interval') return nextInterval(base, t.dlStart, t.dlInterval);
-  if(t.dlType==='weeks')    return nextInterval(base, t.dlStart, (t.dlWeeks||1)*7);
-  return null;
-}
-
-// _completedUntilがある場合はそれを基準に次回期限を計算
-function getDeadline(t) {
-  if(t.dlType==='date') return t.dlDate||null;
-  if(t.dlType==='days') return t.dlDate||null;
-  if(!t._nextDeadline){
-    var base = t._completedUntil
-      ? t._completedUntil
-      : toDateStr(new Date(new Date()-86400000));
-    t._nextDeadline = calcNext(t, base);
-  }
-  return t._nextDeadline;
-}
-
-function dlLabel(t) {
-  if(t.dlType==='date')     return '日付指定';
-  if(t.dlType==='days')     return t.dlDays+'日後';
-  if(t.dlType==='weekday')  return '毎週'+WD[t.dlWeekday]+'曜日';
-  if(t.dlType==='monthday') return t.dlMonthday===0?'毎月末日':'毎月'+t.dlMonthday+'日';
-  if(t.dlType==='interval') return t.dlInterval+'日毎';
-  if(t.dlType==='weeks')    return t.dlWeeks+'週間毎';
-  return '';
-}
-
-// ================================================================
-// 期限入力フォーム
-// ================================================================
-window.renderDlInputs = function() {
-  var type=document.getElementById('inDlType').value;
-  var area=document.getElementById('dlArea');
-  var html='';
-  if(type==='date'){
-    html='<div class="form-group"><label>期限日</label><input type="date" id="dl_date"></div>';
-  }else if(type==='days'){
-    html='<div class="form-group"><label>今日から何日後？</label><input type="number" id="dl_days" min="0" value="1"></div>';
-  }else if(type==='weekday'){
-    html='<div class="form-group"><label>曜日</label><select id="dl_weekday">'
-        +WD.map(function(d,i){return '<option value="'+i+'">'+d+'曜日</option>';}).join('')+'</select></div>';
-  }else if(type==='monthday'){
-    html='<div class="form-group"><label>月の日付</label><select id="dl_monthday">'
-        +Array.from({length:31},function(_,i){return '<option value="'+(i+1)+'">'+(i+1)+'日</option>';}).join('')
-        +'<option value="0">末日</option></select></div>';
-  }else if(type==='interval'){
-    html='<div class="form-group"><label>繰り返し間隔（日数）</label><input type="number" id="dl_interval" min="1" value="7"></div>'
-        +'<div class="form-group"><label>開始日</label><input type="date" id="dl_start" value="'+todayStr()+'"></div>';
-  }else if(type==='weeks'){
-    html='<div class="form-group"><label>繰り返し間隔（週数）</label><input type="number" id="dl_weeks" min="1" value="1"></div>'
-        +'<div class="form-group"><label>開始日</label><input type="date" id="dl_start" value="'+todayStr()+'"></div>';
-  }
-  area.innerHTML=html;
-  if(editingId){
-    var t=tasks.find(function(x){return x.id===editingId;});
-    if(t) restoreDlInputs(t);
-  }
-};
-
-function restoreDlInputs(t) {
-  var el;
-  if(t.dlType==='date'    &&(el=document.getElementById('dl_date')))     el.value=t.dlDate||'';
-  if(t.dlType==='days'    &&(el=document.getElementById('dl_days')))     el.value=t.dlDays!=null?t.dlDays:1;
-  if(t.dlType==='weekday' &&(el=document.getElementById('dl_weekday')))  el.value=t.dlWeekday!=null?t.dlWeekday:0;
-  if(t.dlType==='monthday'&&(el=document.getElementById('dl_monthday'))) el.value=t.dlMonthday!=null?t.dlMonthday:1;
-  if(t.dlType==='interval'){
-    if((el=document.getElementById('dl_interval'))) el.value=t.dlInterval||7;
-    if((el=document.getElementById('dl_start')))    el.value=t.dlStart||todayStr();
-  }
-  if(t.dlType==='weeks'){
-    if((el=document.getElementById('dl_weeks'))) el.value=t.dlWeeks||1;
-    if((el=document.getElementById('dl_start'))) el.value=t.dlStart||todayStr();
-  }
-}
-
-// ================================================================
-// タスクモーダル
-// ================================================================
-function buildTitleSelect(sel, val) {
-  sel.innerHTML='';
-  var b=document.createElement('option'); b.value=''; b.textContent='-- 選択してください --'; sel.appendChild(b);
-  masters.forEach(function(m){
-    var o=document.createElement('option'); o.value=m.name; o.textContent=m.name; sel.appendChild(o);
-  });
-  sel.value=val||'';
-}
-
-window.openTaskModal = function(taskId) {
-  editingId=taskId||null;
-  document.getElementById('taskModalTitle').textContent=taskId?'タスク編集':'新規タスク追加';
-  var sel=document.getElementById('inTitle');
-  buildTitleSelect(sel,'');
-  document.getElementById('inEvent').value='';
-  document.getElementById('inMemo').value='';
-  document.getElementById('inDlType').value='date';
-  window.renderDlInputs();
-  if(taskId){
-    var t=tasks.find(function(x){return x.id===taskId;});
-    if(t){
-      sel.value=t.title;
-      document.getElementById('inEvent').value=t.event||'';
-      document.getElementById('inMemo').value=t.memo||'';
-      document.getElementById('inDlType').value=t.dlType;
-      window.renderDlInputs();
-    }
-  }
-  document.getElementById('saveTaskBtn').onclick=saveTask;
-  openModal('taskModal');
-};
-
-function saveTask() {
-  var title=document.getElementById('inTitle').value;
-  if(!title){alert('タイトルを選択してください');return;}
-  var event=document.getElementById('inEvent').value.trim();
-  var memo=document.getElementById('inMemo').value.trim();
-  var dlType=document.getElementById('inDlType').value;
-  var dlData={};
-  if(dlType==='date'){
-    var v=document.getElementById('dl_date').value;
-    if(!v){alert('期限日を入力してください');return;}
-    dlData.dlDate=v;
-  }else if(dlType==='days'){
-    var v=parseInt(document.getElementById('dl_days').value,10);
-    if(isNaN(v)||v<0){alert('日数を正しく入力してください');return;}
-    dlData.dlDays=v;
-    var deadlineDate=new Date();
-    deadlineDate.setHours(0,0,0,0);
-    deadlineDate.setDate(deadlineDate.getDate()+v);
-    dlData.dlDate=toDateStr(deadlineDate);
-  }else if(dlType==='weekday'){
-    dlData.dlWeekday=parseInt(document.getElementById('dl_weekday').value,10);
-  }else if(dlType==='monthday'){
-    dlData.dlMonthday=parseInt(document.getElementById('dl_monthday').value,10);
-  }else if(dlType==='interval'){
-    var v=parseInt(document.getElementById('dl_interval').value,10);
-    if(isNaN(v)||v<1){alert('繰り返し間隔を正しく入力してください');return;}
-    dlData.dlInterval=v;
-    dlData.dlStart=document.getElementById('dl_start').value||todayStr();
-  }else if(dlType==='weeks'){
-    var v=parseInt(document.getElementById('dl_weeks').value,10);
-    if(isNaN(v)||v<1){alert('週数を正しく入力してください');return;}
-    dlData.dlWeeks=v;
-    dlData.dlStart=document.getElementById('dl_start').value||todayStr();
-  }
-
-  var yesterday=toDateStr(new Date(new Date()-86400000));
-
-  if(editingId){
-    var idx=tasks.findIndex(function(t){return t.id===editingId;});
-    if(idx===-1){alert('タスクが見つかりません');return;}
-    var base=Object.assign({},tasks[idx],{title:title,event:event,memo:memo,dlType:dlType},dlData);
-    ['dlDate','dlDays','dlWeekday','dlMonthday','dlInterval','dlStart','dlWeeks'].forEach(function(k){
-      if(!(k in dlData)) delete base[k];
-    });
-    // 編集時は_completedUntilをリセット
-    delete base._completedUntil;
-    base._nextDeadline=isRepeat(base)?calcNext(base,yesterday):null;
-    tasks[idx]=base;
-  }else{
-    var nt=Object.assign({
-      id:genId(),title:title,event:event,memo:memo,
-      dlType:dlType,createdAt:new Date().toISOString(),_nextDeadline:null
-    },dlData);
-    if(isRepeat(nt)) nt._nextDeadline=calcNext(nt,yesterday);
-    tasks.push(nt);
-    settings.manualOrder.push(nt.id);
-  }
-  save();
-  renderTasks();
-  rebuildTitleFilter();
-  closeModal('taskModal');
-}
-
-window.deleteTask = function(id) {
-  if(!confirm('削除しますか？')) return;
-  tasks=tasks.filter(function(t){return t.id!==id;});
-  settings.manualOrder=settings.manualOrder.filter(function(i){return i!==id;});
-  save(); renderTasks();
-};
-
-// ================================================================
-// 完了処理
-// ================================================================
-window.completeTask = function(id) {
-  var t=tasks.find(function(x){return x.id===id;}); if(!t) return;
-  var dl=getDeadline(t);
-
-  // _origから_nextDeadlineを除いて保存
-  var origCopy = {};
-  Object.keys(t).forEach(function(k){
-    if(k !== '_nextDeadline' && t[k] !== undefined) origCopy[k] = t[k];
-  });
-
-  doneTasks.push(stripUndefined({
-    id:          genId(),
-    taskId:      id,
-    title:       t.title,
-    event:       t.event  || '',
-    memo:        t.memo   || '',
-    dlType:      t.dlType,
-    deadline:    dl,
-    completedAt: new Date().toISOString(),
-    isRepeat:    isRepeat(t),
-    _orig:       origCopy,
-  }));
-
-  if(isRepeat(t)){
-    var nextDl = calcNext(t, dl || todayStr());
-    t._completedUntil = dl || todayStr(); // 完了済み基準日をDBに保存
-    t._nextDeadline   = nextDl;
-  }else{
-    tasks=tasks.filter(function(x){return x.id!==id;});
-    settings.manualOrder=settings.manualOrder.filter(function(i){return i!==id;});
-  }
-  save(); renderTasks(); if(currentTab==='done') renderDone();
-};
-
-window.uncomplete = function(doneId) {
-  var e=doneTasks.find(function(x){return x.id===doneId;}); if(!e) return;
-  doneTasks=doneTasks.filter(function(x){return x.id!==doneId;});
-  if(e.isRepeat){
-    var orig=tasks.find(function(t){return t.id===e.taskId;});
-    if(orig&&e.deadline){
-      // 完了前の状態に_completedUntilを戻す
-      var db=toDateStr(new Date(parseDate(e.deadline)-86400000));
-      orig._completedUntil = db;
-      orig._nextDeadline   = calcNext(orig, db);
-    }
-  }else{
-    var r=e._orig
-      ? Object.assign({},e._orig,{_nextDeadline:e.deadline})
-      : {id:e.taskId,title:e.title,event:e.event,memo:e.memo,
-         dlType:e.dlType||'date',dlDate:e.deadline,
-         _nextDeadline:e.deadline,createdAt:e.completedAt};
-    tasks.push(r);
-    settings.manualOrder.push(r.id);
-  }
-  save(); renderTasks(); renderDone();
-};
-
-window.deleteDone = function(id) {
-  if(!confirm('削除しますか？')) return;
-  doneTasks=doneTasks.filter(function(x){return x.id!==id;});
-  save(); renderDone();
-};
-
-// ================================================================
-// タスク描画
-// ================================================================
-function getFilteredSortedTasks() {
-  var fText  =document.getElementById('fText').value.toLowerCase();
-  var fTitle =document.getElementById('fTitle').value;
-  var fRepeat=document.getElementById('fRepeat').value;
-  var sortKey=document.getElementById('fSort').value;
-  var list=tasks.filter(function(t){
-    if(fTitle  &&t.title!==fTitle)         return false;
-    if(fRepeat==='once'   && isRepeat(t))  return false;
-    if(fRepeat==='repeat' && !isRepeat(t)) return false;
-    if(fText&&!t.title.toLowerCase().includes(fText)
-            &&!(t.event||'').toLowerCase().includes(fText)) return false;
-    return true;
-  });
-  if(sortKey==='deadline')     list.sort(function(a,b){return(getDeadline(a)||'9999-99-99').localeCompare(getDeadline(b)||'9999-99-99');});
-  else if(sortKey==='title')   list.sort(function(a,b){return a.title.localeCompare(b.title);});
-  else if(sortKey==='created') list.sort(function(a,b){return(a.createdAt||'').localeCompare(b.createdAt||'');});
-  else if(sortKey==='manual')  list.sort(function(a,b){return settings.manualOrder.indexOf(a.id)-settings.manualOrder.indexOf(b.id);});
-  return list;
-}
-
-function renderTasks() {
-  var list=getFilteredSortedTasks(), el=document.getElementById('taskList');
-  if(list.length===0){el.innerHTML='<div class="empty-state"><div class="eicon">📋</div><div>タスクがありません</div></div>';return;}
-  el.innerHTML=list.map(taskCardHTML).join('');
-}
-
-// モジュール内の描画関数をフィルターのHTMLイベントから呼び出せるようにする
-window.renderTasks = renderTasks;
-
-function taskCardHTML(t) {
-  var dl=getDeadline(t), master=getMasterByTitle(t.title), dlTime=master.deadlineTime||'00:00';
-  var diffMs=dl?deadlineDiff(dl,dlTime):null, rep=isRepeat(t);
-  var sCls='',bCls='',bTxt='';
-  if(diffMs!==null){
-    if(diffMs<0){sCls='overdue';bCls='overdue';bTxt=fmtDiff(diffMs);}
-    else if(diffMs<86400000){sCls='soon';bCls='today';bTxt=fmtDiff(diffMs);}
-    else if(diffMs<86400000*3){sCls='soon';bCls='soon';bTxt=fmtDiff(diffMs);}
-    else{bTxt=fmtDiff(diffMs);}
-  }
-  var dlFmt=dl?fmtDate(dl)+(dlTime&&dlTime!=='00:00'?' '+dlTime:''):'期限なし';
-  var id=t.id;
-  var mb=settings.sortKey==='manual'
-    ?'<button class="btn btn-secondary btn-sm" onclick="moveTask(\''+id+'\',-1)">↑</button>'
-    +'<button class="btn btn-secondary btn-sm" onclick="moveTask(\''+id+'\',1)">↓</button>':'';
-  return '<div class="tcard '+sCls+'">'
-    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px">'
-    +'<div class="ttitle">'+h(t.event||t.title)+'</div>'
-    +'<span class="badge '+(rep?'badge-r':'badge-o')+'" style="white-space:nowrap">'+(rep?'🔁 繰り返し':'📌 1回')+'</span></div>'
-    +(t.event?'<div class="tevent">🎮 '+h(t.title)+'</div>':'')
-    +'<div class="tmeta"><span class="dbadge '+bCls+'">⏰ '+dlFmt+'</span>'
-    +(bTxt?'<span class="dbadge '+bCls+'">'+bTxt+'</span>':'')
-    +'<span style="color:#aaa;font-size:11px">'+h(dlLabel(t))+'</span></div>'
-    +(t.memo?'<div style="font-size:12px;color:#777;margin-bottom:6px">💬 '+h(t.memo)+'</div>':'')
-    +'<div class="tact">'
-    +'<button class="btn btn-success  btn-sm" onclick="completeTask(\''+id+'\')">✅ 完了</button>'
-    +'<button class="btn btn-primary  btn-sm" onclick="openTaskModal(\''+id+'\')">✏️ 編集</button>'
-    +'<button class="btn btn-danger   btn-sm" onclick="deleteTask(\''+id+'\')">🗑</button>'
-    +mb+'</div></div>';
-}
-
-window.moveTask = function(id,dir) {
-  var order=settings.manualOrder, idx=order.indexOf(id); if(idx===-1) return;
-  var ni=idx+dir; if(ni<0||ni>=order.length) return;
-  var tmp=order[idx]; order[idx]=order[ni]; order[ni]=tmp;
-  save(); renderTasks();
-};
-
-// ================================================================
-// 完了タスク描画
-// ================================================================
-function renderDone() {
-  var fText  =document.getElementById('fDoneText').value.toLowerCase();
-  var sortKey=document.getElementById('fDoneSort').value;
-  var el     =document.getElementById('doneList');
-  var list=doneTasks.filter(function(c){
-    if(!fText) return true;
-    return c.title.toLowerCase().includes(fText)||(c.event||'').toLowerCase().includes(fText);
-  });
-  if(sortKey==='completedAt') list.sort(function(a,b){return b.completedAt.localeCompare(a.completedAt);});
-  else if(sortKey==='deadline') list.sort(function(a,b){return(b.deadline||'').localeCompare(a.deadline||'');});
-  else if(sortKey==='title')    list.sort(function(a,b){return a.title.localeCompare(b.title);});
-  if(list.length===0){el.innerHTML='<div class="empty-state"><div class="eicon">✅</div><div>完了済みはありません</div></div>';return;}
-  el.innerHTML=list.map(function(c){
-    var id=c.id, master=getMasterByTitle(c.title), autoDelDays=master.autoDeleteDays||0;
-    var autoDelTxt=autoDelDays?'（'+autoDelDays+'日後に自動削除）':'';
-    return '<div class="tcard done">'
-      +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px">'
-      +'<div class="ttitle" style="text-decoration:line-through;color:#aaa">'+h(c.event||c.title)+'</div>'
-      +'<span class="badge '+(c.isRepeat?'badge-r':'badge-o')+'" style="white-space:nowrap">'+(c.isRepeat?'🔁 繰り返し':'📌 1回')+'</span></div>'
-      +(c.event?'<div class="tevent">🎮 '+h(c.title)+'</div>':'')
-      +'<div class="tmeta">'+(c.deadline?'<span class="dbadge">⏰ 期限: '+fmtDate(c.deadline)+'</span>':'')
-      +'<span style="color:#aaa">完了: '+new Date(c.completedAt).toLocaleDateString('ja-JP')+autoDelTxt+'</span></div>'
-      +(c.memo?'<div style="font-size:12px;color:#aaa;margin-bottom:6px">💬 '+h(c.memo)+'</div>':'')
-      +'<div class="tact">'
-      +'<button class="btn btn-warning btn-sm" onclick="uncomplete(\''+id+'\')">↩️ 未完了に戻す</button>'
-      +'<button class="btn btn-danger  btn-sm" onclick="deleteDone(\''+id+'\')">🗑 削除</button>'
-      +'</div></div>';
-  }).join('');
-}
-
-window.renderDone = renderDone;
-
-// ================================================================
-// カレンダー
-// ================================================================
-function renderCalendar() {
-  var now=new Date();
-  if(calYear==null)  calYear=now.getFullYear();
-  if(calMonth==null) calMonth=now.getMonth();
-  document.getElementById('calLabel').textContent=calYear+'年'+(calMonth+1)+'月';
-
-  var today=todayStr(), first=new Date(calYear,calMonth,1), last=new Date(calYear,calMonth+1,0), sdow=first.getDay();
-  var html=WD.map(function(d,i){
-    return '<div class="cal-hd'+(i===0?' sun':i===6?' sat':'')+'">' +d+'</div>';
-  }).join('');
-
-  for(var i=0;i<sdow;i++) html+='<div class="cal-cell empty"></div>';
-
-  for(var d=1;d<=last.getDate();d++){
-    var ds   = toDateStr(new Date(calYear,calMonth,d));
-    var isTd = ds===today;
-    var dow  = new Date(calYear,calMonth,d).getDay();
-    var dts  = getTasksForDate(ds);
-    var dnCls= dow===0?'sun':dow===6?'sat':'';
-    var MAX_DOTS    = 3;
-    var visibleDts  = dts.slice(0, MAX_DOTS);
-    var remainCount = dts.length - MAX_DOTS;
-
-    var dotsHtml = visibleDts.map(function(t){
-      var diffMs = t._done ? 0 : deadlineDiff(ds, getMasterByTitle(t.title).deadlineTime);
-      var cls    = t._done?'done':diffMs===null?'normal':diffMs<0?'overdue':diffMs<86400000?'soon':'normal';
-      var label  = t.title + (t.event ? '\u3000' + t.event : '');
-      return '<div class="cal-dot '+cls+'">'+h(label)+'</div>';
-    }).join('');
-
-    var moreHtml = remainCount > 0 ? '<div class="cal-more">…+'+remainCount+'件</div>' : '';
-
-    html += '<div class="cal-cell'+(isTd?' today':'')+(dts.length?' hastask':'')+'" onclick="showCalDay(\''+ds+'\')">'
-      +'<div class="cal-dn '+dnCls+'">'+d+'</div>'
-      +'<div class="cal-dots">'+dotsHtml+'</div>'
-      +moreHtml
-      +'</div>';
-  }
-
-  document.getElementById('calGrid').innerHTML=html;
-}
-
-function getTasksForDate(ds) {
-  var res=[];
-  tasks.forEach(function(t){ if(getDeadline(t)===ds) res.push(Object.assign({},t,{_done:false})); });
-  doneTasks.forEach(function(c){ if(c.deadline===ds) res.push(Object.assign({},c,{_done:true})); });
-  return res;
-}
-
-window.calMove = function(dir) {
-  document.getElementById('calDetail').style.display='none';
-  calMonth+=dir;
-  if(calMonth>11){calMonth=0;calYear++;}
-  if(calMonth<0) {calMonth=11;calYear--;}
-  renderCalendar();
-};
-
-window.showCalDay = function(ds) {
-  var dts=getTasksForDate(ds);
-  document.getElementById('calDetailTitle').textContent=fmtDate(ds)+' のタスク';
-  document.getElementById('calDetailBody').innerHTML=dts.length===0
-    ?'<div style="color:#aaa;text-align:center;padding:16px">タスクなし</div>'
-    :dts.map(function(t){
-      return '<div class="tcard'+(t._done?' done':'')+'">'
-        +'<div class="ttitle"'+(t._done?' style="text-decoration:line-through;color:#aaa"':'')+'>'+h(t.title)+(t.event?'\u3000'+h(t.event):'')+(t._done?' ✅':'')+'</div>'
-        +(t.memo?'<div style="font-size:12px;color:#777">💬 '+h(t.memo)+'</div>':'')
-        +'</div>';
-    }).join('');
-  var detail=document.getElementById('calDetail');
-  detail.style.display='block';
-  detail.scrollIntoView({behavior:'smooth',block:'nearest'});
-};
-
-// ================================================================
-// マスタ管理
-// ================================================================
-window.openMasterModal = function() { renderMasterList(); openModal('masterModal'); };
-
-function renderMasterList() {
-  var el=document.getElementById('masterListEl'); el.innerHTML='';
-  if(masters.length===0){
-    el.innerHTML='<div style="color:#aaa;text-align:center;padding:16px">マスタがありません</div>';
-    return;
-  }
-  masters.forEach(function(m,i){
-    var div=document.createElement('div'); div.className='mitem';
-    var info=document.createElement('div'); info.className='mitem-name';
-    var name=document.createElement('div'); name.textContent=m.name; name.style.fontWeight='bold';
-    var sub=document.createElement('div'); sub.className='mitem-sub';
-    sub.textContent='期限時刻: '+(m.deadlineTime||'00:00')+'　'+(m.autoDeleteDays?m.autoDeleteDays+'日後に自動削除':'自動削除なし');
-    info.appendChild(name); info.appendChild(sub);
-    var eBtn=document.createElement('button'); eBtn.className='btn btn-primary btn-sm'; eBtn.textContent='編集';
-    eBtn.onclick=function(){ window.openMasterEditModal(i); };
-    var dBtn=document.createElement('button'); dBtn.className='btn btn-danger btn-sm'; dBtn.textContent='削除';
-    dBtn.onclick=function(){ deleteMaster(i); };
-    div.appendChild(info); div.appendChild(eBtn); div.appendChild(dBtn);
-    el.appendChild(div);
-  });
-}
-
-window.openMasterEditModal = function(idx) {
-  editingMasterIdx=idx;
-  document.getElementById('masterEditTitle').textContent=idx===null?'マスタ追加':'マスタ編集';
-  if(idx===null){
-    document.getElementById('meName').value='';
-    document.getElementById('meTime').value='04:00';
-    document.getElementById('meAutoDel').value='0';
-  }else{
-    var m=masters[idx];
-    document.getElementById('meName').value=m.name;
-    document.getElementById('meTime').value=m.deadlineTime||'04:00';
-    document.getElementById('meAutoDel').value=String(m.autoDeleteDays||0);
-  }
-  document.getElementById('saveMasterBtn').onclick=saveMaster;
-  openModal('masterEditModal');
-};
-
-function saveMaster() {
-  var name=document.getElementById('meName').value.trim();
-  var dlTime=document.getElementById('meTime').value;
-  var autoDel=parseInt(document.getElementById('meAutoDel').value,10)||0;
-  if(!name){alert('タイトル名を入力してください');return;}
-  var dup=masters.findIndex(function(m){return m.name===name;});
-  if(dup!==-1&&dup!==editingMasterIdx){alert('既に存在します');return;}
-  var entry={name:name,deadlineTime:dlTime,autoDeleteDays:autoDel};
-  if(editingMasterIdx===null){ masters.push(entry); }
-  else{ masters[editingMasterIdx]=entry; }
-  save();
-  closeModal('masterEditModal');
-  renderMasterList();
-  rebuildTitleFilter();
-}
-
-function deleteMaster(idx) {
-  if(!confirm('「'+masters[idx].name+'」を削除しますか？')) return;
-  masters.splice(idx,1);
-  save(); renderMasterList(); rebuildTitleFilter();
-}
-
-function rebuildTitleFilter() {
-  var sel=document.getElementById('fTitle'), cur=sel.value; sel.innerHTML='';
-  var b=document.createElement('option'); b.value=''; b.textContent='全タイトル'; sel.appendChild(b);
-  masters.forEach(function(m){
-    var o=document.createElement('option'); o.value=m.name; o.textContent=m.name; sel.appendChild(o);
-  });
-  sel.value=cur;
-}
-
-// ================================================================
-// インポート/エクスポート
-// ================================================================
-window.openIEModal = function() {
-  document.getElementById('exportSection').style.display='none';
-  document.getElementById('importSection').style.display='none';
-  document.getElementById('importBox').value='';
-  openModal('ieModal');
-};
-
-window.doExport = function() {
-  var data={_at:new Date().toISOString(),_v:'4.0'};
-  if(document.getElementById('chkTasks').checked)
-    data.tasks=tasks.map(function(t){var c=Object.assign({},t);delete c._nextDeadline;return c;});
-  if(document.getElementById('chkDone').checked)     data.done=doneTasks;
-  if(document.getElementById('chkMasters').checked)  data.masters=masters;
-  if(document.getElementById('chkSettings').checked) data.settings=settings;
-  document.getElementById('exportBox').value=JSON.stringify(data,null,2);
-  document.getElementById('exportSection').style.display='block';
-  document.getElementById('importSection').style.display='none';
-};
-
-window.copyExport = function() {
-  var box=document.getElementById('exportBox');
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(box.value).then(function(){alert('コピーしました');});
-  }else{box.select();document.execCommand('copy');alert('コピーしました');}
-};
-
-window.showImport = function() {
-  document.getElementById('importSection').style.display='block';
-  document.getElementById('exportSection').style.display='none';
-};
-
-window.doImport = function() {
-  var text=document.getElementById('importBox').value.trim();
-  if(!text){alert('データを貼り付けてください');return;}
-  var data; try{data=JSON.parse(text);}catch(e){alert('JSONが不正です');return;}
-  var mode=document.getElementById('importMode').value;
-  var ct=document.getElementById('chkTasks').checked,    cd=document.getElementById('chkDone').checked;
-  var cm=document.getElementById('chkMasters').checked,  cs=document.getElementById('chkSettings').checked;
-  if(mode==='overwrite'){
-    if(!confirm('上書きします。よろしいですか？'))return;
-    if(ct&&data.tasks)    tasks=data.tasks;
-    if(cd&&data.done)     doneTasks=data.done;
-    if(cm&&data.masters)  masters=data.masters;
-    if(cs&&data.settings) settings=data.settings;
-  }else{
-    if(ct&&data.tasks){
-      var e=new Set(tasks.map(function(t){return t.id;}));
-      data.tasks.forEach(function(t){if(!e.has(t.id))tasks.push(t);});
-    }
-    if(cd&&data.done){
-      var e=new Set(doneTasks.map(function(c){return c.id;}));
-      data.done.forEach(function(c){if(!e.has(c.id))doneTasks.push(c);});
-    }
-    if(cm&&data.masters){
-      data.masters.forEach(function(m){
-        var entry=typeof m==='string'?{name:m,deadlineTime:'04:00',autoDeleteDays:0}:m;
-        if(!masters.find(function(x){return x.name===entry.name;})) masters.push(entry);
-      });
-    }
-    if(cs&&data.settings) settings=Object.assign({},settings,data.settings);
-  }
-  if(!Array.isArray(settings.manualOrder)) settings.manualOrder=[];
-  var y=toDateStr(new Date(new Date()-86400000));
-  tasks.forEach(function(t){
-    migrateDaysDeadline(t);
-    if(isRepeat(t)){
-      var base=t._completedUntil?t._completedUntil:y;
-      t._nextDeadline=calcNext(t,base);
-    }
-    if(!settings.manualOrder.includes(t.id)) settings.manualOrder.push(t.id);
-  });
-  save(); renderAll(); closeModal('ieModal'); alert('インポート完了');
-};
-
-// ================================================================
-// タブ・モーダル共通
-// ================================================================
-window.switchTab = function(tab) {
-  currentTab=tab;
-  document.querySelectorAll('.tab').forEach(function(el,i){
-    el.classList.toggle('active',['task','cal','done'][i]===tab);
-  });
-  document.getElementById('page-task').classList.toggle('show',tab==='task');
-  document.getElementById('page-cal').classList.toggle('show', tab==='cal');
-  document.getElementById('page-done').classList.toggle('show',tab==='done');
-  if(tab==='cal')  renderCalendar();
-  if(tab==='done') renderDone();
-};
-
-window.onSortChange = function() {
-  settings.sortKey=document.getElementById('fSort').value;
-  save(); renderTasks();
-};
-
-function openModal(id)  { document.getElementById(id).classList.add('show'); }
-function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-window.closeModal = closeModal;
-
-document.querySelectorAll('.overlay').forEach(function(el){
-  el.addEventListener('click',function(e){ if(e.target===this) closeModal(this.id); });
-});
-
-function renderAll() {
-  document.getElementById('fSort').value=settings.sortKey||'deadline';
-  rebuildTitleFilter();
-  renderTasks();
-  if(currentTab==='done') renderDone();
-  if(currentTab==='cal')  renderCalendar();
-}
-
-// 1分毎に表示を更新し、データに変化がある場合だけFirebaseへ保存
-setInterval(function(){
-  var changed=checkAutoDelAndReset();
-  if(changed) writeToFirebase();
-  renderAll();
-}, 60000);
-
-</script>
+<!-- リマインダー通知設定モーダル -->
+<div class="overlay" id="notifModal" role="dialog" aria-modal="true">
+  <div class="modal modal-sm">
+    <div class="mhead">
+      <h2>🔔 リマインダー通知</h2>
+      <button type="button" class="xbtn" data-close-modal="notifModal" aria-label="閉じる">✕</button>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">期限リマインダーを有効にする</div>
+        <div class="setting-desc" id="notifPermStatus"></div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="notifEnabledToggle">
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">通知タイミング</div>
+        <div class="setting-desc">期限のどれくらい前に通知するか</div>
+      </div>
+      <select id="notifLeadHours" class="fi" style="width:auto">
+        <option value="1">1時間前</option>
+        <option value="3">3時間前</option>
+        <option value="6">6時間前</option>
+        <option value="12">12時間前</option>
+        <option value="24">24時間前</option>
+      </select>
+    </div>
+    <div style="margin-top:14px">
+      <button type="button" class="btn btn-ghost btn-block" id="testNotifBtn">🔔 テスト通知を送信</button>
+    </div>
+  </div>
+</div>
+
+<!-- カスタム確認モーダル -->
+<div class="overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal modal-sm">
+    <div class="mhead">
+      <h2 id="confirmTitle">確認</h2>
+    </div>
+    <p class="confirm-msg" id="confirmMessage"></p>
+    <div class="frow">
+      <button type="button" class="btn btn-ghost" id="confirmCancelBtn">キャンセル</button>
+      <button type="button" class="btn btn-primary" id="confirmOkBtn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- トースト通知コンテナ -->
+<div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

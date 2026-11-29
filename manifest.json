@@ -4,14 +4,19 @@
   "description": "ゲームのタスク期限管理アプリ",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f6f9",
-  "theme_color": "#4a90d9",
+  "background_color": "#f1f5f9",
+  "theme_color": "#2563eb",
   "orientation": "portrait",
   "icons": [
     {
       "src": "favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
     }
   ]
 }

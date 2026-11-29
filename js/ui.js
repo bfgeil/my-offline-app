@@ -1,0 +1,285 @@
+// ================================================================
+// UI ユーティリティ（トースト・確認モーダル・テーマ・ドラッグ並べ替え）
+// ================================================================
+
+const THEME_KEY = 'gtm_theme_v1';
+
+// ----------------------------------------------------------------
+// テーマ管理（auto / light / dark）
+// ----------------------------------------------------------------
+export function getSavedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function applyTheme(mode) {
+  const prefersDark =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const resolved = mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode;
+  document.documentElement.setAttribute('data-theme', resolved);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#2563eb');
+  }
+
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) {
+    if (mode === 'auto') {
+      btn.textContent = '🌗';
+      btn.title = 'テーマ: 自動（クリックで切替）';
+    } else if (mode === 'dark') {
+      btn.textContent = '🌙';
+      btn.title = 'テーマ: ダーク（クリックで切替）';
+    } else {
+      btn.textContent = '☀️';
+      btn.title = 'テーマ: ライト（クリックで切替）';
+    }
+  }
+}
+
+export function initTheme() {
+  const mode = getSavedTheme();
+  applyTheme(mode);
+
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (getSavedTheme() === 'auto') applyTheme('auto');
+    });
+  }
+}
+
+export function cycleTheme() {
+  const order = ['auto', 'light', 'dark'];
+  const current = getSavedTheme();
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // ignore storage quota errors
+  }
+  applyTheme(next);
+  const labels = { auto: '自動（システム連動）', light: 'ライト', dark: 'ダーク' };
+  showToast(`テーマを「${labels[next]}」に変更しました`, { duration: 2200 });
+}
+
+// ----------------------------------------------------------------
+// トースト通知
+// ----------------------------------------------------------------
+export function showToast(message, options = {}) {
+  const { type = 'default', actionLabel = null, onAction = null, duration = 3500 } = options;
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `toast${type !== 'default' ? ` toast-${type}` : ''}`;
+  toast.setAttribute('role', 'status');
+
+  const msgEl = document.createElement('span');
+  msgEl.textContent = message;
+  toast.appendChild(msgEl);
+
+  let closed = false;
+  const dismiss = () => {
+    if (closed) return;
+    closed = true;
+    toast.classList.add('toast-out');
+    setTimeout(() => toast.remove(), 200);
+  };
+
+  if (actionLabel && typeof onAction === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = actionLabel;
+    btn.addEventListener('click', () => {
+      onAction();
+      dismiss();
+    });
+    toast.appendChild(btn);
+  }
+
+  container.appendChild(toast);
+
+  if (duration > 0) {
+    setTimeout(dismiss, duration);
+  }
+  return dismiss;
+}
+
+// ----------------------------------------------------------------
+// モーダル共通
+// ----------------------------------------------------------------
+export function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('show');
+}
+
+export function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('show');
+}
+
+export function initModalBackdrops() {
+  document.querySelectorAll('.overlay').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target === el && el.id !== 'confirmModal') {
+        closeModal(el.id);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const opened = Array.from(document.querySelectorAll('.overlay.show'));
+    if (opened.length > 0) {
+      const top = opened[opened.length - 1];
+      if (top.id === 'confirmModal') {
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        if (cancelBtn) cancelBtn.click();
+      } else {
+        closeModal(top.id);
+      }
+    }
+  });
+}
+
+// ----------------------------------------------------------------
+// カスタム確認モーダル（Promise ベース）
+// ----------------------------------------------------------------
+export function showConfirm({
+  title = '確認',
+  message = '',
+  confirmText = 'OK',
+  cancelText = 'キャンセル',
+  danger = false,
+} = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('confirmModal');
+    const titleEl = document.getElementById('confirmTitle');
+    const msgEl = document.getElementById('confirmMessage');
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    cancelBtn.textContent = cancelText;
+    okBtn.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+
+    const cleanup = (result) => {
+      closeModal('confirmModal');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      modal.onclick = null;
+      resolve(result);
+    };
+
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    modal.onclick = (e) => {
+      if (e.target === modal) cleanup(false);
+    };
+
+    openModal('confirmModal');
+  });
+}
+
+// ----------------------------------------------------------------
+// タスクカードのドラッグ＆ドロップ並べ替え（デスクトップ＋タッチ対応）
+// ----------------------------------------------------------------
+export function attachTaskDragAndDrop(container, onReorder) {
+  let draggedId = null;
+
+  const cards = container.querySelectorAll('.tcard[data-task-id]');
+  cards.forEach((card) => {
+    const handle = card.querySelector('.drag-handle');
+    if (!handle) return;
+
+    // Desktop HTML5 Drag & Drop
+    card.setAttribute('draggable', 'true');
+
+    card.addEventListener('dragstart', (e) => {
+      draggedId = card.dataset.taskId;
+      card.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedId);
+      }
+    });
+
+    card.addEventListener('dragend', () => {
+      draggedId = null;
+      card.classList.remove('dragging');
+      container.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    });
+
+    card.addEventListener('dragover', (e) => {
+      if (!draggedId || card.dataset.taskId === draggedId) return;
+      e.preventDefault();
+      card.classList.add('drag-over');
+    });
+
+    card.addEventListener('dragleave', () => {
+      card.classList.remove('drag-over');
+    });
+
+    card.addEventListener('drop', (e) => {
+      e.preventDefault();
+      card.classList.remove('drag-over');
+      const targetId = card.dataset.taskId;
+      if (draggedId && targetId && draggedId !== targetId) {
+        onReorder(draggedId, targetId);
+      }
+    });
+
+    // Touch / Pointer drag on the handle for mobile
+    let touchActive = false;
+    let currentOverCard = null;
+
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return; // mouse uses native DnD
+      touchActive = true;
+      draggedId = card.dataset.taskId;
+      card.classList.add('dragging');
+      handle.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+
+    handle.addEventListener('pointermove', (e) => {
+      if (!touchActive) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const targetCard = el ? el.closest('.tcard[data-task-id]') : null;
+      if (currentOverCard && currentOverCard !== targetCard) {
+        currentOverCard.classList.remove('drag-over');
+      }
+      if (targetCard && targetCard.dataset.taskId !== draggedId) {
+        targetCard.classList.add('drag-over');
+        currentOverCard = targetCard;
+      } else {
+        currentOverCard = null;
+      }
+    });
+
+    const endTouch = () => {
+      if (!touchActive) return;
+      touchActive = false;
+      card.classList.remove('dragging');
+      if (currentOverCard) {
+        currentOverCard.classList.remove('drag-over');
+        const targetId = currentOverCard.dataset.taskId;
+        if (draggedId && targetId && draggedId !== targetId) {
+          onReorder(draggedId, targetId);
+        }
+        currentOverCard = null;
+      }
+      draggedId = null;
+    };
+
+    handle.addEventListener('pointerup', endTouch);
+    handle.addEventListener('pointercancel', endTouch);
+  });
+}
