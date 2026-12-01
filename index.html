@@ -18,41 +18,43 @@
 <body>
 
 <header class="app-header">
-  <div class="header-inner">
-    <div class="brand">
-      <span class="brand-logo" aria-hidden="true">🎮</span>
-      <h1>ゲームタスク管理</h1>
+  <div class="header-shell">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">🎮</span>
+        <h1>ゲームタスク管理</h1>
+      </div>
+      <div class="header-actions">
+        <span class="sync-pill sync-offline" id="syncStatus" title="同期状態">
+          <span class="sync-dot"></span>
+          <span class="sync-text">オフライン</span>
+        </span>
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="テーマ切替" aria-label="テーマ切替">🌗</button>
+        <button type="button" class="icon-btn" id="notifBtn" title="リマインダー通知設定" aria-label="リマインダー通知設定">
+          🔔
+          <span class="notif-dot" id="notifActiveDot" style="display:none"></span>
+        </button>
+        <button type="button" class="icon-btn" id="masterBtn" title="タイトルマスタ管理" aria-label="タイトルマスタ管理">🗂️</button>
+        <button type="button" class="icon-btn" id="ieBtn" title="インポート / エクスポート" aria-label="インポート / エクスポート">📦</button>
+        <button type="button" class="icon-btn" id="authActionBtn" title="アカウント" aria-label="アカウント">🔑</button>
+      </div>
     </div>
-    <div class="header-actions">
-      <span class="sync-pill sync-offline" id="syncStatus" title="同期状態">
-        <span class="sync-dot"></span>
-        <span class="sync-text">オフライン</span>
-      </span>
-      <button type="button" class="icon-btn" id="themeToggleBtn" title="テーマ切替" aria-label="テーマ切替">🌗</button>
-      <button type="button" class="icon-btn" id="notifBtn" title="リマインダー通知設定" aria-label="リマインダー通知設定">
-        🔔
-        <span class="notif-dot" id="notifActiveDot" style="display:none"></span>
-      </button>
-      <button type="button" class="icon-btn" id="masterBtn" title="タイトルマスタ管理" aria-label="タイトルマスタ管理">🗂️</button>
-      <button type="button" class="icon-btn" id="ieBtn" title="インポート / エクスポート" aria-label="インポート / エクスポート">📦</button>
-      <button type="button" class="icon-btn" id="authActionBtn" title="アカウント" aria-label="アカウント">🔑</button>
-    </div>
+    <nav class="tabs-wrap" id="tabsWrap" style="display:none" aria-label="メインナビゲーション">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="task" role="tab">
+          <span>📋 タスク</span>
+          <span class="tab-count" id="tabTaskCount">0</span>
+        </button>
+        <button type="button" class="tab" data-tab="cal" role="tab">
+          <span>📅 カレンダー</span>
+        </button>
+        <button type="button" class="tab" data-tab="done" role="tab">
+          <span>✅ 完了</span>
+          <span class="tab-count" id="tabDoneCount">0</span>
+        </button>
+      </div>
+    </nav>
   </div>
-  <nav class="tabs-wrap" id="tabsWrap" style="display:none" aria-label="メインナビゲーション">
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab active" data-tab="task" role="tab">
-        <span>📋 タスク</span>
-        <span class="tab-count" id="tabTaskCount">0</span>
-      </button>
-      <button type="button" class="tab" data-tab="cal" role="tab">
-        <span>📅 カレンダー</span>
-      </button>
-      <button type="button" class="tab" data-tab="done" role="tab">
-        <span>✅ 完了</span>
-        <span class="tab-count" id="tabDoneCount">0</span>
-      </button>
-    </div>
-  </nav>
 </header>
 
 <main class="main-container">
@@ -73,106 +75,124 @@
 
     <!-- タスクタブ -->
     <section id="page-task" class="page show">
-      <div class="summary-card" aria-label="今日のサマリー">
-        <div class="summary-top">
-          <div class="summary-top-left">
-            <span class="summary-heading">今日の進捗</span>
-            <button type="button" class="streak-badge" id="streakBadge" title="達成統計・過去7日間グラフを表示">📊 統計</button>
+      <div class="task-layout">
+        <aside class="task-sidebar">
+          <div class="summary-card" aria-label="今日のサマリー">
+            <div class="summary-top">
+              <div class="summary-top-left">
+                <span class="summary-heading">今日の進捗</span>
+                <button type="button" class="streak-badge" id="streakBadge" title="達成統計・過去7日間グラフを表示">📊 統計</button>
+              </div>
+              <span class="summary-progress-text" id="summaryProgressText">読み込み中...</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill" style="width:0%"></div>
+            </div>
+            <div class="stats-panel" id="statsPanel" style="display:none"></div>
+            <div class="summary-pills">
+              <button type="button" class="stat-pill pill-overdue" data-qfilter="overdue" id="pillOverdue">
+                <div class="stat-num" id="sumOverdue">0</div>
+                <div class="stat-label">期限超過</div>
+              </button>
+              <button type="button" class="stat-pill pill-today" data-qfilter="today" id="pillToday">
+                <div class="stat-num" id="sumToday">0</div>
+                <div class="stat-label">今日まで</div>
+              </button>
+              <button type="button" class="stat-pill pill-soon" data-qfilter="soon" id="pillSoon">
+                <div class="stat-num" id="sumSoon">0</div>
+                <div class="stat-label">3日以内</div>
+              </button>
+              <button type="button" class="stat-pill" data-qfilter="" id="pillAll">
+                <div class="stat-num" id="sumAll">0</div>
+                <div class="stat-label">すべて</div>
+              </button>
+            </div>
           </div>
-          <span class="summary-progress-text" id="summaryProgressText">読み込み中...</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill" style="width:0%"></div>
-        </div>
-        <div class="stats-panel" id="statsPanel" style="display:none"></div>
-        <div class="summary-pills">
-          <button type="button" class="stat-pill pill-overdue" data-qfilter="overdue" id="pillOverdue">
-            <div class="stat-num" id="sumOverdue">0</div>
-            <div class="stat-label">期限超過</div>
-          </button>
-          <button type="button" class="stat-pill pill-today" data-qfilter="today" id="pillToday">
-            <div class="stat-num" id="sumToday">0</div>
-            <div class="stat-label">今日まで</div>
-          </button>
-          <button type="button" class="stat-pill pill-soon" data-qfilter="soon" id="pillSoon">
-            <div class="stat-num" id="sumSoon">0</div>
-            <div class="stat-label">3日以内</div>
-          </button>
-          <button type="button" class="stat-pill" data-qfilter="" id="pillAll">
-            <div class="stat-num" id="sumAll">0</div>
-            <div class="stat-label">すべて</div>
-          </button>
-        </div>
-      </div>
 
-      <div class="task-cta-row">
-        <button type="button" class="btn btn-primary btn-lg add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
-        <button type="button" class="btn btn-soft-success btn-sm" id="completeTodayBtn" title="期限超過・今日までのタスクを一括完了">⚡ 今日完了</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="bulkToggleBtn" title="複数タスクを選択して一括操作">☑️ 一括選択</button>
-      </div>
+          <div class="task-cta-row">
+            <button type="button" class="btn btn-primary btn-lg add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
+            <button type="button" class="btn btn-soft-success btn-sm" id="completeTodayBtn" title="期限超過・今日までのタスクを一括完了">⚡ 今日完了</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="bulkToggleBtn" title="複数タスクを選択して一括操作">☑️ 一括選択</button>
+          </div>
 
-      <div class="bulk-bar" id="bulkBar" style="display:none">
-        <span class="bulk-count" id="bulkCountText">0件選択中</span>
-        <div class="bulk-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="bulkSelectAllBtn">全選択</button>
-          <button type="button" class="btn btn-success btn-sm" id="bulkCompleteBtn" disabled>✅ 一括完了</button>
-          <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn" disabled>🗑 一括削除</button>
-        </div>
-      </div>
+          <div class="shortcut-card" aria-label="キーボードショートカット">
+            <div class="shortcut-title">キーボードショートカット</div>
+            <div class="shortcut-grid">
+              <div class="shortcut-item"><kbd>N</kbd><span>新規追加</span></div>
+              <div class="shortcut-item"><kbd>/</kbd><span>検索フォーカス</span></div>
+              <div class="shortcut-item"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>タブ切替</span></div>
+              <div class="shortcut-item"><kbd>Esc</kbd><span>モーダルを閉じる</span></div>
+            </div>
+          </div>
+        </aside>
 
-      <div class="filter-bar">
-        <div class="search-row">
-          <span class="search-icon" aria-hidden="true">🔍</span>
-          <input type="text" id="fText" class="search-input" placeholder="タイトル・イベント・メモを検索">
-          <button type="button" class="search-clear" id="fTextClear" aria-label="検索をクリア">✕</button>
-        </div>
-        <div class="frow">
-          <select id="fTitle" class="fi" aria-label="タイトル絞り込み"></select>
-          <select id="fRepeat" class="fi" aria-label="種類絞り込み">
-            <option value="">全種類</option>
-            <option value="once">1回のみ</option>
-            <option value="repeat">繰り返し</option>
-          </select>
-          <select id="fSort" class="fi" aria-label="並び順">
-            <option value="deadline">期限順</option>
-            <option value="title">タイトル順</option>
-            <option value="created">登録順</option>
-            <option value="manual">手動（ドラッグ）</option>
-          </select>
-        </div>
-        <div class="filter-meta" id="filterMeta" style="display:none">
-          <span id="filterCountText"></span>
-          <button type="button" class="filter-reset-btn" id="filterResetBtn">フィルタ解除</button>
-        </div>
-      </div>
+        <div class="task-main">
+          <div class="bulk-bar" id="bulkBar" style="display:none">
+            <span class="bulk-count" id="bulkCountText">0件選択中</span>
+            <div class="bulk-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="bulkSelectAllBtn">全選択</button>
+              <button type="button" class="btn btn-success btn-sm" id="bulkCompleteBtn" disabled>✅ 一括完了</button>
+              <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn" disabled>🗑 一括削除</button>
+            </div>
+          </div>
 
-      <div id="taskList">
-        <div class="empty-state"><div class="etitle">読み込み中...</div></div>
+          <div class="filter-bar">
+            <div class="search-row">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input type="text" id="fText" class="search-input" placeholder="タイトル・イベント・メモを検索">
+              <button type="button" class="search-clear" id="fTextClear" aria-label="検索をクリア">✕</button>
+            </div>
+            <div class="frow">
+              <select id="fTitle" class="fi" aria-label="タイトル絞り込み"></select>
+              <select id="fRepeat" class="fi" aria-label="種類絞り込み">
+                <option value="">全種類</option>
+                <option value="once">1回のみ</option>
+                <option value="repeat">繰り返し</option>
+              </select>
+              <select id="fSort" class="fi" aria-label="並び順">
+                <option value="deadline">期限順</option>
+                <option value="title">タイトル順</option>
+                <option value="created">登録順</option>
+                <option value="manual">手動（ドラッグ）</option>
+              </select>
+            </div>
+            <div class="filter-meta" id="filterMeta" style="display:none">
+              <span id="filterCountText"></span>
+              <button type="button" class="filter-reset-btn" id="filterResetBtn">フィルタ解除</button>
+            </div>
+          </div>
+
+          <div id="taskList">
+            <div class="empty-state"><div class="etitle">読み込み中...</div></div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- カレンダータブ -->
     <section id="page-cal" class="page">
-      <div class="card">
-        <div class="cal-nav">
-          <div class="cal-nav-left">
-            <button type="button" class="btn btn-ghost btn-sm" id="calPrevBtn" aria-label="前月">◀</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="calTodayBtn">今日</button>
+      <div class="cal-layout">
+        <div class="card cal-main-card">
+          <div class="cal-nav">
+            <div class="cal-nav-left">
+              <button type="button" class="btn btn-ghost btn-sm" id="calPrevBtn" aria-label="前月">◀</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="calTodayBtn">今日</button>
+            </div>
+            <h3 id="calLabel"></h3>
+            <div class="cal-nav-right">
+              <button type="button" class="btn btn-ghost btn-sm" id="calNextBtn" aria-label="翌月">▶</button>
+            </div>
           </div>
-          <h3 id="calLabel"></h3>
-          <div class="cal-nav-right">
-            <button type="button" class="btn btn-ghost btn-sm" id="calNextBtn" aria-label="翌月">▶</button>
-          </div>
+          <div class="cal-grid" id="calGrid"></div>
         </div>
-        <div class="cal-grid" id="calGrid"></div>
-      </div>
 
-      <div id="calDetail" class="card" style="display:none">
-        <div class="cal-detail-head">
-          <div class="sec-title" id="calDetailTitle"></div>
-          <button type="button" class="btn btn-soft-primary btn-sm" id="calAddTaskBtn">＋ この日に追加</button>
+        <div id="calDetail" class="card cal-detail-card" style="display:none">
+          <div class="cal-detail-head">
+            <div class="sec-title" id="calDetailTitle"></div>
+            <button type="button" class="btn btn-soft-primary btn-sm" id="calAddTaskBtn">＋ この日に追加</button>
+          </div>
+          <div id="calDetailBody"></div>
         </div>
-        <div id="calDetailBody"></div>
       </div>
     </section>
 
@@ -212,13 +232,15 @@
       <button type="button" class="btn btn-ghost btn-sm" id="saveTemplateBtn" title="現在の入力をテンプレート保存">💾 保存</button>
       <button type="button" class="btn btn-soft-danger btn-sm" id="deleteTemplateBtn" title="選択中テンプレートを削除" style="display:none">🗑</button>
     </div>
-    <div class="form-group">
-      <label for="inTitle">タイトル（マスタから選択）</label>
-      <select id="inTitle"></select>
-    </div>
-    <div class="form-group">
-      <label for="inEvent">イベント名</label>
-      <input type="text" id="inEvent" placeholder="例: デイリー消化、期間限定イベント">
+    <div class="modal-two-col">
+      <div class="form-group">
+        <label for="inTitle">タイトル（マスタから選択）</label>
+        <select id="inTitle"></select>
+      </div>
+      <div class="form-group">
+        <label for="inEvent">イベント名</label>
+        <input type="text" id="inEvent" placeholder="例: デイリー消化、期間限定イベント">
+      </div>
     </div>
     <div class="form-group">
       <label for="inDlType">期限の種類</label>

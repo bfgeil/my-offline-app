@@ -29,6 +29,10 @@ export function getTasksForDate(ds) {
   return res;
 }
 
+function isDesktopViewport() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(min-width: 960px)').matches;
+}
+
 export function renderCalendar() {
   const now = new Date();
   if (state.calYear == null) state.calYear = now.getFullYear();
@@ -39,6 +43,13 @@ export function renderCalendar() {
   const first = new Date(state.calYear, state.calMonth, 1);
   const last = new Date(state.calYear, state.calMonth + 1, 0);
   const sdow = first.getDay();
+
+  // PC表示時は右側の詳細パネルが空にならないよう、当月なら今日・別月なら1日を自動選択
+  if (isDesktopViewport() && !state.selectedCalDate) {
+    const isCurrentMonth =
+      state.calYear === now.getFullYear() && state.calMonth === now.getMonth();
+    state.selectedCalDate = isCurrentMonth ? today : toDateStr(first);
+  }
 
   let html = WD.map(
     (d, i) => `<div class="cal-hd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${d}</div>`
@@ -117,7 +128,7 @@ export function renderCalDayDetail(ds, scroll = true) {
 
   const detail = document.getElementById('calDetail');
   detail.style.display = 'block';
-  if (scroll) {
+  if (scroll && !isDesktopViewport()) {
     detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 }
