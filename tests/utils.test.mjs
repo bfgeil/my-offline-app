@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  nextWeekday,
+  nextMonthday,
+  nextInterval,
+  getDeadline,
+  getEffectiveDeadlineTime,
+  getDeadlineTimestamp,
+  isTaskUpcoming,
+  ensureMasterIds,
+  getMasterForTask,
+  calcCompletionStats,
+  validateImportData,
+} from '../js/utils.js';
+
+test('nextWeekday: calculates next target day of week after base', () => {
+  // 2026-12-01 is Tuesday (2)
+  assert.equal(nextWeekday('2026-12-01', 2), '2026-12-08');
+  assert.equal(nextWeekday('2026-12-01', 3), '2026-12-02');
+  assert.equal(nextWeekday('2026-12-01', 0), '2026-12-06');
+});
+
+test('nextMonthday: handles end-of-month and leap years', () => {
+  // 2024 is leap year (Feb has 29 days)
+  assert.equal(nextMonthday('2024-01-31', 31), '2024-02-29');
+  assert.equal(nextMonthday('2024-01-31', 0), '2024-02-29');
+  // 2025 is non-leap year (Feb has 28 days)
+  assert.equal(nextMonthday('2025-01-31', 31), '2025-02-28');
+  assert.equal(nextMonthday('2025-01-31', 0), '2025-02-28');
+  // Normal day
+  assert.equal(nextMonthday('2026-12-01', 15), '2026-12-15');
+  assert.equal(nextMonthday('2026-12-15', 15), '2027-01-15');
+});
+
+test('nextInterval: advances by interval from start date', () => {
+  assert.equal(nextInterval('2026-12-01', '2026-12-05', 7), '2026-12-05');
+  assert.equal(nextInterval('2026-12-05', '2026-12-05', 7), '2026-12-12');
+  assert.equal(nextInterval('2026-12-07', '2026-12-05', 7), '2026-12-12');
+});
+
+test('getDeadline: carryOver repeat task retains overdue deadline instead of skipping', () => {
+  const now = new Date(2026, 11, 10, 12, 0, 0); // 2026-12-10
+  const task = {
+    id: 't1',
+    title: 'GameA',
+    dlType: 'weekday',
+    dlWeekday: 2,
+    carryOver: true,
+    carryOverDeadline: '2026-12-01',
+  };
+  assert.equal(getDeadline(task, now), '2026-12-01');
+});
+
+test('getEffectiveDeadlineTime & getDeadlineTimestamp: respects per-task override', () => {
+  const master = { id: 'm1', name: 'GameA', deadlineTime: '04:00' };
+  const tDefault = { id: 't1', title: 'GameA', dlType: 'date', dlDate: '2026-12-05' };
+  const tEarly = { id: 't2', title: 'GameA', dlType: 'date', dlDate: '2026-12-05', deadlineTime: '02:00' };
+  const tLate = { id: 't3', title: 'GameA', dlType: 'date', dlDate: '2026-12-05', deadlineTime: '14:59' };
+
+  assert.equal(getEffectiveDeadlineTime(tDefault, master), '04:00');
+  assert.equal(getEffectiveDeadlineTime(tEarly, master), '02:00');
+  assert.equal(getEffectiveDeadlineTime(tLate, master), '14:59');
+
+  assert.ok(getDeadlineTimestamp(tEarly, master) < getDeadlineTimestamp(tDefault, master));
+  assert.ok(getDeadlineTimestamp(tDefault, master) < getDeadlineTimestamp(tLate, master));
+});
+
+test('isTaskUpcoming: detects future startDate and startTime', () => {
+  const now = new Date(2026, 11, 1, 12, 0, 0); // 2026-12-01 12:00
+  assert.equal(isTaskUpcoming({ startDate: '2026-12-02' }, now), true);
+  assert.equal(isTaskUpcoming({ startDate: '2026-12-01', startTime: '15:00' }, now), true);
+  assert.equal(isTaskUpcoming({ startDate: '2026-12-01', startTime: '11:00' }, now), false);
+  assert.equal(isTaskUpcoming({}, now), false);
+});
+
+test('ensureMasterIds & getMasterForTask: links tasks by masterId and syncs rename', () => {
+  const masters = [{ name: 'GameA', deadlineTime: '04:00' }];
+  const tasks = [{ id: 't1', title: 'GameA' }];
+  const done = [{ id: 'd1', title: 'GameA' }];
+
+  const changed = ensureMasterIds(masters, tasks, done);
+  assert.equal(changed, true);
+  assert.ok(masters[0].id);
+  assert.equal(tasks[0].masterId, masters[0].id);
+  assert.equal(done[0].masterId, masters[0].id);
+
+  // Rename master
+  masters[0].name = 'GameA Renamed';
+  const found = getMasterForTask(masters, tasks[0]);
+  assert.equal(found.name, 'GameA Renamed');
+});
+
+test('calcCompletionStats: calculates 7-day counts and streak', () => {
+  const now = new Date(2026, 11, 10, 15, 0, 0); // 2026-12-10
+  const doneTasks = [
+    { id: '1', completedAt: new Date(2026, 11, 10, 10, 0, 0).toISOString() },
+    { id: '2', completedAt: new Date(2026, 11, 10, 11, 0, 0).toISOString() },
+    { id: '3', completedAt: new Date(2026, 11, 9, 9, 0, 0).toISOString() },
+    { id: '4', completedAt: new Date(2026, 11, 8, 9, 0, 0).toISOString() },
+    // gap on Dec 7
+    { id: '5', completedAt: new Date(2026, 11, 6, 9, 0, 0).toISOString() },
+  ];
+
+  const stats = calcCompletionStats(doneTasks, now);
+  assert.equal(stats.streak, 3);
+  assert.equal(stats.weekTotal, 5);
+  assert.equal(stats.days.length, 7);
+  assert.equal(stats.days[6].count, 2);
+  assert.equal(stats.days[6].isToday, true);
+});
+
+test('validateImportData: rejects invalid structures and sanitizes valid payloads', () => {
+  assert.equal(validateImportData(null).valid, false);
+  assert.equal(validateImportData([]).valid, false);
+  assert.equal(validateImportData({ tasks: 'not-an-array' }).valid, false);
+
+  const res = validateImportData({
+    tasks: [
+      { id: 't1', title: ' GameA ', dlType: 'invalid_type', subtasks: [{ text: ' sub1 ', done: 1 }] },
+      { id: 'bad', title: '' }, // filtered out
+    ],
+    masters: ['LegacyMaster', { name: 'GameA', deadlineTime: '99:99', autoDeleteDays: -5 }],
+    settings: { sortKey: 'unknown', manualOrder: ['t1', 123] },
+  });
+
+  assert.equal(res.valid, true);
+  assert.equal(res.sanitized.tasks.length, 1);
+  assert.equal(res.sanitized.tasks[0].title, 'GameA');
+  assert.equal(res.sanitized.tasks[0].dlType, 'date');
+  assert.equal(res.sanitized.tasks[0].subtasks[0].text, 'sub1');
+  assert.equal(res.sanitized.tasks[0].subtasks[0].done, true);
+  assert.equal(res.sanitized.masters.length, 2);
+  assert.equal(res.sanitized.masters[0].name, 'LegacyMaster');
+  assert.equal(res.sanitized.settings.sortKey, 'deadline');
+  assert.deepEqual(res.sanitized.settings.manualOrder, ['t1']);
+});

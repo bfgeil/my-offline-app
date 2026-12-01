@@ -2,7 +2,14 @@
 // リマインダー通知（Notification API）
 // ================================================================
 
-import { deadlineDiff, fmtDiff, getDeadline, getMasterByTitle } from './utils.js';
+import {
+  deadlineDiff,
+  fmtDiff,
+  getDeadline,
+  getEffectiveDeadlineTime,
+  getMasterForTask,
+  isTaskUpcoming,
+} from './utils.js';
 
 const NOTIF_SETTINGS_KEY = 'gtm_notif_settings_v1';
 const NOTIF_SENT_KEY = 'gtm_notif_sent_v1';
@@ -111,15 +118,17 @@ export function checkTaskReminders(tasks, masters) {
   let updated = false;
 
   tasks.forEach((t) => {
+    if (isTaskUpcoming(t)) return;
     const dl = getDeadline(t);
     if (!dl) return;
-    const master = getMasterByTitle(masters, t.title);
-    const diffMs = deadlineDiff(dl, master.deadlineTime || '00:00');
+    const master = getMasterForTask(masters, t);
+    const dlTime = getEffectiveDeadlineTime(t, master);
+    const diffMs = deadlineDiff(dl, dlTime);
     if (diffMs === null) return;
 
     // 期限の leadHours 前〜期限超過直後（2時間以内）に1回だけ通知
     if (diffMs <= leadMs && diffMs >= -2 * 3600000) {
-      const key = `${t.id}@${dl}@${cfg.leadHours}`;
+      const key = `${t.id}@${dl}@${dlTime}@${cfg.leadHours}`;
       if (!sent[key]) {
         sent[key] = Date.now();
         updated = true;

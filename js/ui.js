@@ -283,3 +283,89 @@ export function attachTaskDragAndDrop(container, onReorder) {
     handle.addEventListener('pointercancel', endTouch);
   });
 }
+
+// ----------------------------------------------------------------
+// タスクカードのタッチスワイプ操作（右スワイプ=完了 / 左スワイプ=編集）
+// ----------------------------------------------------------------
+export function attachTaskSwipeActions(container, { onSwipeRight, onSwipeLeft } = {}) {
+  const THRESHOLD = 84;
+  const MAX_OFFSET = 110;
+  const cards = container.querySelectorAll('.tcard[data-task-id]:not(.done)');
+
+  cards.forEach((card) => {
+    let startX = 0;
+    let startY = 0;
+    let dx = 0;
+    let tracking = false;
+    let lockedHorizontal = false;
+
+    card.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        const target = e.target;
+        if (target.closest('button, input, label, .drag-handle, .subtask-item')) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        dx = 0;
+        tracking = true;
+        lockedHorizontal = false;
+      },
+      { passive: true }
+    );
+
+    card.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const curX = e.touches[0].clientX;
+        const curY = e.touches[0].clientY;
+        const diffX = curX - startX;
+        const diffY = curY - startY;
+
+        if (!lockedHorizontal) {
+          if (Math.abs(diffY) > 14 && Math.abs(diffY) > Math.abs(diffX)) {
+            tracking = false;
+            return;
+          }
+          if (Math.abs(diffX) > 14 && Math.abs(diffX) > Math.abs(diffY) * 1.3) {
+            lockedHorizontal = true;
+            card.classList.add('swiping');
+          } else {
+            return;
+          }
+        }
+
+        dx = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, diffX));
+        card.style.transform = `translateX(${dx}px)`;
+        card.classList.toggle('swipe-right-ready', dx >= THRESHOLD);
+        card.classList.toggle('swipe-left-ready', dx <= -THRESHOLD);
+      },
+      { passive: true }
+    );
+
+    const finish = () => {
+      if (!tracking) return;
+      tracking = false;
+      const finalDx = dx;
+      dx = 0;
+      card.style.transform = '';
+      card.classList.remove('swiping', 'swipe-right-ready', 'swipe-left-ready');
+
+      if (!lockedHorizontal) return;
+      lockedHorizontal = false;
+
+      const taskId = card.dataset.taskId;
+      if (!taskId) return;
+      if (finalDx >= THRESHOLD && typeof onSwipeRight === 'function') {
+        onSwipeRight(taskId);
+      } else if (finalDx <= -THRESHOLD && typeof onSwipeLeft === 'function') {
+        onSwipeLeft(taskId);
+      }
+    };
+
+    card.addEventListener('touchend', finish, { passive: true });
+    card.addEventListener('touchcancel', finish, { passive: true });
+  });
+}
+

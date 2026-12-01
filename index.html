@@ -75,12 +75,16 @@
     <section id="page-task" class="page show">
       <div class="summary-card" aria-label="今日のサマリー">
         <div class="summary-top">
-          <span class="summary-heading">今日の進捗</span>
+          <div class="summary-top-left">
+            <span class="summary-heading">今日の進捗</span>
+            <button type="button" class="streak-badge" id="streakBadge" title="達成統計・過去7日間グラフを表示">📊 統計</button>
+          </div>
           <span class="summary-progress-text" id="summaryProgressText">読み込み中...</span>
         </div>
         <div class="progress-track">
           <div class="progress-fill" id="progressFill" style="width:0%"></div>
         </div>
+        <div class="stats-panel" id="statsPanel" style="display:none"></div>
         <div class="summary-pills">
           <button type="button" class="stat-pill pill-overdue" data-qfilter="overdue" id="pillOverdue">
             <div class="stat-num" id="sumOverdue">0</div>
@@ -101,7 +105,20 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary btn-lg btn-block add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
+      <div class="task-cta-row">
+        <button type="button" class="btn btn-primary btn-lg add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
+        <button type="button" class="btn btn-soft-success btn-sm" id="completeTodayBtn" title="期限超過・今日までのタスクを一括完了">⚡ 今日完了</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkToggleBtn" title="複数タスクを選択して一括操作">☑️ 一括選択</button>
+      </div>
+
+      <div class="bulk-bar" id="bulkBar" style="display:none">
+        <span class="bulk-count" id="bulkCountText">0件選択中</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="bulkSelectAllBtn">全選択</button>
+          <button type="button" class="btn btn-success btn-sm" id="bulkCompleteBtn" disabled>✅ 一括完了</button>
+          <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn" disabled>🗑 一括削除</button>
+        </div>
+      </div>
 
       <div class="filter-bar">
         <div class="search-row">
@@ -188,6 +205,13 @@
       <h2 id="taskModalTitle">新規タスク追加</h2>
       <button type="button" class="xbtn" data-close-modal="taskModal" aria-label="閉じる">✕</button>
     </div>
+    <div class="template-bar">
+      <select id="templateSelect" class="fi" aria-label="テンプレート読み込み">
+        <option value="">テンプレートから読み込み...</option>
+      </select>
+      <button type="button" class="btn btn-ghost btn-sm" id="saveTemplateBtn" title="現在の入力をテンプレート保存">💾 保存</button>
+      <button type="button" class="btn btn-soft-danger btn-sm" id="deleteTemplateBtn" title="選択中テンプレートを削除" style="display:none">🗑</button>
+    </div>
     <div class="form-group">
       <label for="inTitle">タイトル（マスタから選択）</label>
       <select id="inTitle"></select>
@@ -208,7 +232,33 @@
       </select>
     </div>
     <div class="dl-area" id="dlArea"></div>
-    <div class="form-group" style="margin-top:12px">
+    <label class="chk-item" id="carryOverRow" style="display:none;margin-top:8px">
+      <input type="checkbox" id="inCarryOver">
+      <span>未完了なら期限超過として持ち越す（自動スキップしない）</span>
+    </label>
+    <div class="frow" style="margin-top:12px">
+      <div class="form-group">
+        <label for="inDeadlineTime">期限時刻の上書き（任意）</label>
+        <input type="time" id="inDeadlineTime">
+      </div>
+      <div class="form-group">
+        <label for="inStartDate">開始予定日（開催前・任意）</label>
+        <input type="date" id="inStartDate">
+      </div>
+      <div class="form-group" style="max-width:110px">
+        <label for="inStartTime">開始時刻</label>
+        <input type="time" id="inStartTime">
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="inNewSubtask">サブタスク（チェックリスト・任意）</label>
+      <div class="subtask-input-row">
+        <input type="text" id="inNewSubtask" placeholder="例: スタミナ消化、ショップ交換">
+        <button type="button" class="btn btn-soft-primary btn-sm" id="addSubtaskBtn">追加</button>
+      </div>
+      <div id="modalSubtaskList" class="modal-subtask-list"></div>
+    </div>
+    <div class="form-group">
       <label for="inMemo">メモ（任意）</label>
       <textarea id="inMemo" rows="2" placeholder="報酬や進捗メモなど"></textarea>
     </div>
@@ -353,6 +403,25 @@
   </div>
 </div>
 
+<!-- マスタ削除・タスク移行モーダル -->
+<div class="overlay" id="masterDeleteModal" role="dialog" aria-modal="true" aria-labelledby="masterDeleteTitle">
+  <div class="modal modal-sm">
+    <div class="mhead">
+      <h2 id="masterDeleteTitle">マスタを削除</h2>
+      <button type="button" class="xbtn" data-close-modal="masterDeleteModal" aria-label="閉じる">✕</button>
+    </div>
+    <p class="confirm-msg" id="masterDeleteMsg"></p>
+    <div class="form-group">
+      <label for="masterMigrateSelect">紐づくタスクの扱い</label>
+      <select id="masterMigrateSelect"></select>
+    </div>
+    <div class="frow" style="margin-top:16px">
+      <button type="button" class="btn btn-ghost" data-close-modal="masterDeleteModal">キャンセル</button>
+      <button type="button" class="btn btn-danger" id="confirmMasterDeleteBtn">削除を実行</button>
+    </div>
+  </div>
+</div>
+
 <!-- カスタム確認モーダル -->
 <div class="overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal modal-sm">
@@ -366,6 +435,9 @@
     </div>
   </div>
 </div>
+
+<!-- フローティング新規追加ボタン (FAB) -->
+<button type="button" class="fab-btn" id="fabAddBtn" title="新規タスク追加 (N)" aria-label="新規タスク追加" style="display:none">＋</button>
 
 <!-- トースト通知コンテナ -->
 <div class="toast-container" id="toastContainer" aria-live="polite"></div>

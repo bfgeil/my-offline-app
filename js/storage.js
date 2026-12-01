@@ -1,24 +1,9 @@
 // ================================================================
-// ローカルキャッシュ & Firebase Realtime Database 同期
+// ローカルキャッシュ & Firebase Realtime Database 同期（動的ロード・完全オフライン耐性）
 // ================================================================
 
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut as fbSignOut,
-  onAuthStateChanged,
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import {
-  getDatabase,
-  ref,
-  runTransaction,
-  onValue,
-  off,
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-
 import { cleanTaskForSync, genId, getDefaultMasters, stripUndefined } from './utils.js';
+import { cloneSyncValue, sameSyncValue, mergeCollection } from './syncMerge.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDchC6KiNnUM5oPQoziUZBMq4Dc52T2ntc',
@@ -34,9 +19,10 @@ const LOCAL_CACHE_PREFIX = 'gtm_cache_v1_';
 const LAST_SCOPE_KEY = 'gtm_last_scope_v1';
 const LOCAL_MODE_KEY = 'gtm_local_mode_v1';
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const database = getDatabase(app);
+// 動的ロードされる Firebase SDK ハンドル
+let fb = null; // { auth, database, GoogleAuthProvider, signInWithPopup, fbSignOut, onAuthStateChanged, ref, runTransaction, onValue, off }
+let fbLoadPromise = null;
+let authListenerBound = false;
 
 let currentUser = null;
 let localMode = false;
@@ -51,6 +37,55 @@ let callbacks = {
   onAuthChange: () => {},
   onSyncStatus: () => {},
 };
+
+function defaultSettings() {
+  return { sortKey: 'deadline', manualOrder: [], templates: [] };
+}
+
+function normalizeSettings(raw) {
+  const s = raw && typeof raw === 'object' ? { ...defaultSettings(), ...raw } : defaultSettings();
+  if (!Array.isArray(s.manualOrder)) s.manualOrder = [];
+  if (!Array.isArray(s.templates)) s.templates = [];
+  return s;
+}
+
+// ----------------------------------------------------------------
+// Firebase SDK 動的ロード（オフライン起動でも落ちないようにする）
+// ----------------------------------------------------------------
+async function ensureFirebaseLoaded() {
+  if (fb) return fb;
+  if (fbLoadPromise) return fbLoadPromise;
+
+  fbLoadPromise = (async () => {
+    try {
+      const [appMod, authMod, dbMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js'),
+      ]);
+      const app = appMod.initializeApp(firebaseConfig);
+      fb = {
+        auth: authMod.getAuth(app),
+        database: dbMod.getDatabase(app),
+        GoogleAuthProvider: authMod.GoogleAuthProvider,
+        signInWithPopup: authMod.signInWithPopup,
+        fbSignOut: authMod.signOut,
+        onAuthStateChanged: authMod.onAuthStateChanged,
+        ref: dbMod.ref,
+        runTransaction: dbMod.runTransaction,
+        onValue: dbMod.onValue,
+        off: dbMod.off,
+      };
+      return fb;
+    } catch (err) {
+      console.warn('Firebase SDK could not be loaded (likely offline):', err);
+      fbLoadPromise = null;
+      return null;
+    }
+  })();
+
+  return fbLoadPromise;
+}
 
 // ----------------------------------------------------------------
 // ローカルキャッシュ（即時起動・オフライン利用）
@@ -68,7 +103,7 @@ export function loadLocalCache(scope) {
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       done: Array.isArray(parsed.done) ? parsed.done : [],
       masters: Array.isArray(parsed.masters) ? parsed.masters : getDefaultMasters(),
-      settings: parsed.settings || { sortKey: 'deadline', manualOrder: [] },
+      settings: normalizeSettings(parsed.settings),
     };
   } catch {
     return null;
@@ -118,69 +153,94 @@ export function isInLocalMode() {
   return localMode && !currentUser;
 }
 
-// ----------------------------------------------------------------
-// 差分マージ用ユーティリティ
-// ----------------------------------------------------------------
-function cloneSyncValue(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
-function sameSyncValue(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function mapByKey(list, key) {
-  const map = {};
-  (list || []).forEach((item) => {
-    if (item && item[key] != null) map[item[key]] = item;
-  });
-  return map;
-}
-
-function mergeCollection(remoteList, localList, baseList, key) {
-  const result = mapByKey(remoteList, key);
-  const base = mapByKey(baseList, key);
-  const local = mapByKey(localList, key);
-
-  Object.keys(base).forEach((id) => {
-    if (!local[id]) delete result[id];
-  });
-  Object.keys(local).forEach((id) => {
-    if (!base[id] || !sameSyncValue(local[id], base[id])) {
-      result[id] = local[id];
-    }
-  });
-  return Object.keys(result).map((id) => result[id]);
-}
-
 export function makeSyncSnapshot(tasks, doneTasks, masters, settings) {
   return {
     tasks: cloneSyncValue(tasks.map(cleanTaskForSync)),
     done: cloneSyncValue(doneTasks),
     masters: cloneSyncValue(masters),
-    settings: cloneSyncValue(settings),
+    settings: cloneSyncValue(normalizeSettings(settings)),
   };
 }
 
 // ----------------------------------------------------------------
 // 初期化・認証
 // ----------------------------------------------------------------
+async function bindFirebaseAuthIfReady() {
+  if (authListenerBound) return true;
+  const loaded = await ensureFirebaseLoaded();
+  if (!loaded) return false;
+  authListenerBound = true;
+
+  loaded.onAuthStateChanged(loaded.auth, (user) => {
+    if (user) {
+      currentUser = user;
+      setLocalModeEnabled(false);
+      callbacks.onAuthChange({ user, localMode: false });
+
+      const userCache = loadLocalCache(user.uid);
+      if (userCache) {
+        lastSyncedData = cloneSyncValue(userCache);
+        callbacks.onDataReceived(userCache, { fromCache: true });
+      }
+      startSync();
+    } else {
+      currentUser = null;
+      if (dbListenerRef && fb) {
+        fb.off(dbListenerRef);
+        dbListenerRef = null;
+      }
+
+      if (localMode) {
+        const localData = loadLocalCache('local') || {
+          tasks: [],
+          done: [],
+          masters: getDefaultMasters(),
+          settings: defaultSettings(),
+        };
+        callbacks.onAuthChange({ user: null, localMode: true });
+        callbacks.onDataReceived(localData, { fromCache: true });
+        callbacks.onSyncStatus('local');
+      } else {
+        callbacks.onAuthChange({ user: null, localMode: false });
+        callbacks.onSyncStatus('offline');
+      }
+    }
+  });
+  return true;
+}
+
 export function initStorage(cbs) {
   callbacks = { ...callbacks, ...cbs };
   localMode = isLocalModeEnabled();
 
   // オフラインでも即座にキャッシュを描画する
   const lastScope = getLastCachedScope();
-  if (lastScope) {
-    const cached = loadLocalCache(lastScope);
-    if (cached) {
-      lastSyncedData = cloneSyncValue(cached);
-      callbacks.onDataReceived(cached, { fromCache: true });
-    }
+  const cached = lastScope ? loadLocalCache(lastScope) : null;
+  if (cached) {
+    lastSyncedData = cloneSyncValue(cached);
+    callbacks.onDataReceived(cached, { fromCache: true });
   }
 
-  window.addEventListener('online', () => {
-    if (currentUser) {
+  // ローカルモードまたはキャッシュがある場合は即時アプリ画面を表示し、オフライン起動を保証
+  if (localMode) {
+    const localData = cached || loadLocalCache('local') || {
+      tasks: [],
+      done: [],
+      masters: getDefaultMasters(),
+      settings: defaultSettings(),
+    };
+    callbacks.onAuthChange({ user: null, localMode: true });
+    callbacks.onDataReceived(localData, { fromCache: true });
+    callbacks.onSyncStatus('local');
+  } else if (!navigator.onLine && cached) {
+    // 以前クラウド利用していたユーザーが完全オフラインで起動した場合もキャッシュを操作可能にする
+    callbacks.onAuthChange({ user: null, localMode: true });
+    callbacks.onSyncStatus('offline');
+  }
+
+  window.addEventListener('online', async () => {
+    const ok = await bindFirebaseAuthIfReady();
+    if (ok && currentUser) {
       callbacks.onSyncStatus('ok');
       writeToFirebase();
     } else if (localMode) {
@@ -192,36 +252,14 @@ export function initStorage(cbs) {
     callbacks.onSyncStatus(localMode && !currentUser ? 'local' : 'offline');
   });
 
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      currentUser = user;
-      setLocalModeEnabled(false);
-      callbacks.onAuthChange({ user, localMode: false });
-
-      // ユーザー別キャッシュがあれば先に表示
-      const userCache = loadLocalCache(user.uid);
-      if (userCache) {
-        lastSyncedData = cloneSyncValue(userCache);
-        callbacks.onDataReceived(userCache, { fromCache: true });
-      }
-      startSync();
-    } else {
-      currentUser = null;
-      if (dbListenerRef) {
-        off(dbListenerRef);
-        dbListenerRef = null;
-      }
-
+  // 非同期で Firebase SDK をロード（失敗してもローカル/オフラインで動作継続）
+  bindFirebaseAuthIfReady().then((ok) => {
+    if (!ok) {
       if (localMode) {
-        const localData = loadLocalCache('local') || {
-          tasks: [],
-          done: [],
-          masters: getDefaultMasters(),
-          settings: { sortKey: 'deadline', manualOrder: [] },
-        };
-        callbacks.onAuthChange({ user: null, localMode: true });
-        callbacks.onDataReceived(localData, { fromCache: true });
         callbacks.onSyncStatus('local');
+      } else if (cached) {
+        callbacks.onAuthChange({ user: null, localMode: true });
+        callbacks.onSyncStatus('offline');
       } else {
         callbacks.onAuthChange({ user: null, localMode: false });
         callbacks.onSyncStatus('offline');
@@ -231,19 +269,25 @@ export function initStorage(cbs) {
 }
 
 export async function signInWithGoogle() {
-  const provider = new GoogleAuthProvider();
-  return signInWithPopup(auth, provider);
+  const loaded = await ensureFirebaseLoaded();
+  if (!loaded) {
+    throw new Error('オフラインのためGoogleログインに接続できません');
+  }
+  await bindFirebaseAuthIfReady();
+  const provider = new loaded.GoogleAuthProvider();
+  return loaded.signInWithPopup(loaded.auth, provider);
 }
 
 export async function signOutUser() {
-  if (dbListenerRef) {
-    off(dbListenerRef);
+  if (dbListenerRef && fb) {
+    fb.off(dbListenerRef);
     dbListenerRef = null;
   }
   setLocalModeEnabled(false);
-  if (currentUser) {
-    await fbSignOut(auth);
+  if (currentUser && fb) {
+    await fb.fbSignOut(fb.auth);
   } else {
+    currentUser = null;
     callbacks.onAuthChange({ user: null, localMode: false });
     callbacks.onSyncStatus('offline');
   }
@@ -255,7 +299,7 @@ export function enterLocalMode() {
     tasks: [],
     done: [],
     masters: getDefaultMasters(),
-    settings: { sortKey: 'deadline', manualOrder: [] },
+    settings: defaultSettings(),
   };
   saveLocalCache('local', localData);
   callbacks.onAuthChange({ user: null, localMode: true });
@@ -267,15 +311,16 @@ export function enterLocalMode() {
 // Firebase 同期
 // ----------------------------------------------------------------
 function getUserRef() {
-  return ref(database, 'users/' + currentUser.uid);
+  return fb.ref(fb.database, 'users/' + currentUser.uid);
 }
 
 function startSync() {
-  if (dbListenerRef) off(dbListenerRef);
+  if (!fb || !currentUser) return;
+  if (dbListenerRef) fb.off(dbListenerRef);
   dbListenerRef = getUserRef();
   callbacks.onSyncStatus(navigator.onLine ? 'pending' : 'offline');
 
-  onValue(
+  fb.onValue(
     dbListenerRef,
     (snapshot) => {
       const data = snapshot.val();
@@ -285,7 +330,7 @@ function startSync() {
           tasks: [],
           done: [],
           masters: getDefaultMasters(),
-          settings: { sortKey: 'deadline', manualOrder: [] },
+          settings: defaultSettings(),
         };
         lastSyncedData = cloneSyncValue(initial);
         saveLocalCache(currentUser.uid, initial);
@@ -304,11 +349,8 @@ function startSync() {
         tasks: Array.isArray(data.tasks) ? data.tasks : [],
         done: Array.isArray(data.done) ? data.done : [],
         masters: Array.isArray(data.masters) ? data.masters : getDefaultMasters(),
-        settings: data.settings || { sortKey: 'deadline', manualOrder: [] },
+        settings: normalizeSettings(data.settings),
       };
-      if (!Array.isArray(normalized.settings.manualOrder)) {
-        normalized.settings.manualOrder = [];
-      }
 
       lastSyncedData = cloneSyncValue(normalized);
       saveLocalCache(currentUser.uid, normalized);
@@ -334,19 +376,19 @@ export function scheduleSave() {
     callbacks.onSyncStatus(navigator.onLine ? 'pending' : 'offline');
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(writeToFirebase, 300);
-  } else if (localMode) {
-    saveLocalCache('local', snapshot);
-    callbacks.onSyncStatus('local');
+  } else {
+    const scope = localMode ? 'local' : getLastCachedScope() || 'local';
+    saveLocalCache(scope, snapshot);
+    callbacks.onSyncStatus(localMode ? 'local' : 'offline');
   }
 }
 
 export function writeToFirebase() {
   const localData = callbacks.getSnapshot();
-  if (!currentUser) {
-    if (localMode) {
-      saveLocalCache('local', localData);
-      callbacks.onSyncStatus('local');
-    }
+  if (!currentUser || !fb) {
+    const scope = localMode ? 'local' : getLastCachedScope() || 'local';
+    saveLocalCache(scope, localData);
+    callbacks.onSyncStatus(localMode ? 'local' : 'offline');
     return;
   }
 
@@ -360,7 +402,7 @@ export function writeToFirebase() {
   myWriteVersion = ver;
   const baseData = lastSyncedData || { tasks: [], done: [], masters: [], settings: {} };
 
-  runTransaction(getUserRef(), (remoteData) => {
+  fb.runTransaction(getUserRef(), (remoteData) => {
     if (!remoteData) {
       return stripUndefined({
         tasks: localData.tasks,
@@ -379,6 +421,7 @@ export function writeToFirebase() {
       remoteData.masters,
       localData.masters,
       baseData.masters,
+      'id',
       'name'
     );
     if (!sameSyncValue(localData.settings, baseData.settings)) {
@@ -395,7 +438,7 @@ export function writeToFirebase() {
           tasks: Array.isArray(val.tasks) ? val.tasks : [],
           done: Array.isArray(val.done) ? val.done : [],
           masters: Array.isArray(val.masters) ? val.masters : getDefaultMasters(),
-          settings: val.settings || { sortKey: 'deadline', manualOrder: [] },
+          settings: normalizeSettings(val.settings),
         };
         saveLocalCache(currentUser.uid, lastSyncedData);
       } else {
