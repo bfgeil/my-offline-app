@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#2563eb",
-  "orientation": "portrait",
+  "orientation": "any",
   "icons": [
     {
       "src": "favicon.svg",
@@ -17,6 +17,20 @@
       "src": "apple-touch-icon.png",
       "sizes": "180x180",
       "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "新規タスク追加",
+      "short_name": "新規追加",
+      "description": "新しいゲームタスクをすぐに登録",
+      "url": "./index.html?action=new"
+    },
+    {
+      "name": "カレンダーを見る",
+      "short_name": "カレンダー",
+      "description": "月別カレンダーで期限と予定を確認",
+      "url": "./index.html?tab=cal"
     }
   ]
 }

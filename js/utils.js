@@ -564,9 +564,10 @@ export function validateImportData(raw) {
       errors.push('settings はオブジェクトである必要があります');
     } else {
       sanitized.settings = {
-        sortKey: ['deadline', 'title', 'created', 'manual'].includes(raw.settings.sortKey)
+        sortKey: ['deadline', 'title', 'created', 'manual', 'group'].includes(raw.settings.sortKey)
           ? raw.settings.sortKey
           : 'deadline',
+        viewMode: ['card', 'compact'].includes(raw.settings.viewMode) ? raw.settings.viewMode : 'card',
         manualOrder: Array.isArray(raw.settings.manualOrder)
           ? raw.settings.manualOrder.filter((x) => typeof x === 'string')
           : [],
@@ -583,3 +584,66 @@ export function validateImportData(raw) {
     sanitized,
   };
 }
+
+// ================================================================
+// カレンダー向け：繰り返しタスクの未来予定日算出
+// ================================================================
+
+export function getRepeatOccurrencesInMonth(task, year, month, now = new Date()) {
+  if (!task || !isRepeat(task)) return [];
+  const currentDl = getDeadline(task, now);
+  if (!currentDl) return [];
+
+  const monthStart = toDateStr(new Date(year, month, 1));
+  const monthEnd = toDateStr(new Date(year, month + 1, 0));
+
+  // 現在期限日より前の月は未来予定なし
+  if (monthEnd <= currentDl) return [];
+
+  const occurrences = [];
+  let cursor = currentDl;
+  // 最大400ステップで安全に打ち切り
+  for (let i = 0; i < 400; i++) {
+    const next = calcNext(task, cursor);
+    if (!next || next <= cursor) break;
+    if (next > monthEnd) break;
+    if (next >= monthStart) {
+      occurrences.push(next);
+    }
+    cursor = next;
+  }
+  return occurrences;
+}
+
+// ================================================================
+// マスタのリセット時刻までのカウントダウン算出
+// ================================================================
+
+export function getNextResetCountdown(deadlineTime, now = new Date()) {
+  let hh = 0;
+  let mm = 0;
+  if (deadlineTime && typeof deadlineTime === 'string' && deadlineTime.includes(':')) {
+    const p = deadlineTime.split(':');
+    hh = +p[0] || 0;
+    mm = +p[1] || 0;
+  }
+  const target = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hh,
+    mm,
+    0,
+    0
+  );
+  if (target.getTime() <= now.getTime()) {
+    target.setDate(target.getDate() + 1);
+  }
+  const diffMs = target.getTime() - now.getTime();
+  const hours = Math.floor(diffMs / 3600000);
+  const mins = Math.max(0, Math.floor((diffMs % 3600000) / 60000));
+  const text = hours > 0 ? `あと${hours}時間${mins > 0 ? `${mins}分` : ''}` : `あと${Math.max(1, mins)}分`;
+  const shortText = hours > 0 ? `${hours}h${mins > 0 ? `${String(mins).padStart(2, '0')}m` : ''}` : `${Math.max(1, mins)}m`;
+  return { diffMs, hours, mins, text, shortText, isUrgent: diffMs < 3 * 3600000 };
+}
+

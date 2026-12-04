@@ -1,4 +1,5 @@
-const CACHE = 'gtm-v4.3';
+const CACHE = 'gtm-v5.0';
+const FONT_CACHE = 'gtm-fonts-v1';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +11,7 @@ const ASSETS = [
   './js/app.js',
   './js/state.js',
   './js/utils.js',
+  './js/icons.js',
   './js/syncMerge.js',
   './js/ui.js',
   './js/storage.js',
@@ -27,7 +29,11 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE && k !== FONT_CACHE)
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
@@ -58,11 +64,32 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-// 同一オリジンのアプリファイルは Network-First（オンラインなら最新取得＆キャッシュ更新、オフラインならキャッシュ返却）
-// Firebase や外部API通信は素通しする
+// 同一オリジンは Network-First、Google Fonts は Cache-First（オフラインでもフォント維持）
+// Firebase やその他外部API通信は素通しする
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+
+  // Google Fonts キャッシュ戦略（Cache-First + バックグラウンド更新）
+  if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') {
+    e.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(e.request).then((cached) => {
+          const networkFetch = fetch(e.request)
+            .then((res) => {
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                cache.put(e.request, res.clone());
+              }
+              return res;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   e.respondWith(

@@ -15,8 +15,11 @@ import {
   h,
   stripUndefined,
   getMasterForTask,
+  getMasterColor,
+  getMasterIcon,
   getEffectiveDeadlineTime,
   getDeadlineTimestamp,
+  getNextResetCountdown,
   isTaskUpcoming,
   migrateDaysDeadline,
   resolveEditDlType,
@@ -36,6 +39,7 @@ import {
   attachTaskDragAndDrop,
   attachTaskSwipeActions,
 } from './ui.js';
+import { svgIcon } from './icons.js';
 import { scheduleSave } from './storage.js';
 import { state, triggerRenderAll } from './state.js';
 import { buildTitleSelect } from './masters.js';
@@ -85,6 +89,26 @@ export function checkAutoDelAndReset() {
 }
 
 // ================================================================
+// 表示モード切替（card / compact）
+// ================================================================
+export function updateViewModeButton() {
+  const btn = document.getElementById('viewModeToggleBtn');
+  if (!btn) return;
+  const compact = state.settings.viewMode === 'compact';
+  btn.innerHTML = compact ? svgIcon('layoutGrid', 16) : svgIcon('layoutList', 16);
+  btn.title = compact ? 'カード表示に切替' : 'コンパクト表示に切替';
+  btn.setAttribute('aria-label', btn.title);
+  btn.classList.toggle('active', compact);
+}
+
+export function toggleViewMode() {
+  state.settings.viewMode = state.settings.viewMode === 'compact' ? 'card' : 'compact';
+  updateViewModeButton();
+  scheduleSave();
+  renderTasks();
+}
+
+// ================================================================
 // サマリー・プログレスバー・達成統計（ストリーク＆7日間グラフ）
 // ================================================================
 export function renderSummary() {
@@ -119,24 +143,31 @@ export function renderSummary() {
   const todayTotal = doneToday + overdue + dueToday;
   const pct = todayTotal === 0 ? 100 : Math.round((doneToday / todayTotal) * 100);
 
-  document.getElementById('sumOverdue').textContent = String(overdue);
-  document.getElementById('sumToday').textContent = String(dueToday);
-  document.getElementById('sumSoon').textContent = String(dueSoon);
-  document.getElementById('sumAll').textContent = String(activeVisibleCount);
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
+  setTxt('sumOverdue', overdue);
+  setTxt('sumToday', dueToday);
+  setTxt('sumSoon', dueSoon);
+  setTxt('sumAll', activeVisibleCount);
 
-  document.getElementById('progressFill').style.width = `${pct}%`;
-  document.getElementById('summaryProgressText').textContent =
+  const fillEl = document.getElementById('progressFill');
+  if (fillEl) fillEl.style.width = `${pct}%`;
+  setTxt(
+    'summaryProgressText',
     todayTotal === 0
       ? '今日の予定はすべて完了！'
-      : `本日 ${doneToday} / ${todayTotal} 件完了（${pct}%）`;
+      : `本日 ${doneToday} / ${todayTotal} 件完了（${pct}%）`
+  );
 
   document.querySelectorAll('.stat-pill[data-qfilter]').forEach((btn) => {
     const q = btn.dataset.qfilter;
     btn.classList.toggle('active', state.quickFilter === q);
   });
 
-  document.getElementById('tabTaskCount').textContent = String(activeVisibleCount);
-  document.getElementById('tabDoneCount').textContent = String(state.doneTasks.length);
+  setTxt('tabTaskCount', activeVisibleCount);
+  setTxt('tabDoneCount', state.doneTasks.length);
 
   // ストリーク＆7日間ミニ棒グラフ
   renderStatsPanel(now);
@@ -146,7 +177,10 @@ function renderStatsPanel(now = new Date()) {
   const { days, streak, weekTotal } = calcCompletionStats(state.doneTasks, now);
   const streakBadge = document.getElementById('streakBadge');
   if (streakBadge) {
-    streakBadge.textContent = streak > 0 ? `🔥 ${streak}日連続` : '📊 統計';
+    streakBadge.innerHTML =
+      streak > 0
+        ? `${svgIcon('flame', 13)}<span>${streak}日連続</span>`
+        : `${svgIcon('barChart', 13)}<span>統計</span>`;
     streakBadge.classList.toggle('has-streak', streak > 0);
   }
 
@@ -171,8 +205,8 @@ function renderStatsPanel(now = new Date()) {
 
   panel.innerHTML = `
     <div class="stats-meta">
-      <span>🔥 連続達成: <strong>${streak}日</strong></span>
-      <span>📅 過去7日間: <strong>${weekTotal}件完了</strong></span>
+      <span class="stats-meta-item">${svgIcon('flame', 13)} 連続達成: <strong>${streak}日</strong></span>
+      <span class="stats-meta-item">${svgIcon('calendar', 13)} 過去7日間: <strong>${weekTotal}件完了</strong></span>
     </div>
     <div class="stats-bars">${barsHtml}</div>
   `;
@@ -184,14 +218,70 @@ export function toggleStatsPanel() {
 }
 
 // ================================================================
+// タイトル別クイックフィルタチップ（リセットカウントダウン付き）
+// ================================================================
+export function renderTitleChips(now = new Date()) {
+  const container = document.getElementById('titleChips');
+  if (!container) return;
+
+  const visibleMasters = state.masters.filter((m) => !m.archived);
+  if (visibleMasters.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'flex';
+
+  const currentTitle = document.getElementById('fTitle')?.value || '';
+  const countsByName = new Map();
+  let totalActive = 0;
+
+  state.tasks.forEach((t) => {
+    const m = getMasterForTask(state.masters, t);
+    if (m.archived || isTaskUpcoming(t, now)) return;
+    totalActive++;
+    countsByName.set(m.name, (countsByName.get(m.name) || 0) + 1);
+  });
+
+  const allChip = `<button type="button" class="title-chip${currentTitle === '' ? ' active' : ''}" data-title-chip="">
+    <span class="title-chip-name">すべて</span>
+    <span class="title-chip-count">${totalActive}</span>
+  </button>`;
+
+  const masterChips = visibleMasters
+    .map((m, idx) => {
+      const color = getMasterColor(m, idx);
+      const icon = getMasterIcon(m);
+      const count = countsByName.get(m.name) || 0;
+      const isActive = currentTitle === m.name;
+      const reset = getNextResetCountdown(m.deadlineTime || '04:00', now);
+      return `<button type="button" class="title-chip${isActive ? ' active' : ''}" data-title-chip="${h(
+        m.name
+      )}" style="--chip-accent:${h(color)}" title="${h(m.name)}（リセット ${h(
+        m.deadlineTime || '04:00'
+      )} / ${h(reset.text)}）">
+        <span class="title-chip-dot" style="background:${h(color)}"></span>
+        <span class="title-chip-icon">${h(icon)}</span>
+        <span class="title-chip-name">${h(m.name)}</span>
+        <span class="title-chip-count">${count}</span>
+        <span class="title-chip-reset${reset.isUrgent ? ' urgent' : ''}" title="次回リセットまで ${h(
+          reset.text
+        )}">${svgIcon('clock', 10)}${h(reset.shortText)}</span>
+      </button>`;
+    })
+    .join('');
+
+  container.innerHTML = allChip + masterChips;
+}
+
+// ================================================================
 // タスク一覧フィルタ・ソート・描画
 // ================================================================
 export function getFilteredSortedTasks() {
   const now = new Date();
-  const fText = document.getElementById('fText').value.trim().toLowerCase();
-  const fTitle = document.getElementById('fTitle').value;
-  const fRepeat = document.getElementById('fRepeat').value;
-  const sortKey = document.getElementById('fSort').value;
+  const fText = (document.getElementById('fText')?.value || '').trim().toLowerCase();
+  const fTitle = document.getElementById('fTitle')?.value || '';
+  const fRepeat = document.getElementById('fRepeat')?.value || '';
+  const sortKey = document.getElementById('fSort')?.value || 'deadline';
 
   const matchesCommon = (t) => {
     const master = getMasterForTask(state.masters, t);
@@ -235,7 +325,7 @@ export function getFilteredSortedTasks() {
   });
 
   const sortList = (arr) => {
-    if (sortKey === 'deadline') {
+    if (sortKey === 'deadline' || sortKey === 'group') {
       arr.sort((a, b) => {
         const ma = getMasterForTask(state.masters, a);
         const mb = getMasterForTask(state.masters, b);
@@ -260,16 +350,78 @@ export function getFilteredSortedTasks() {
   return { activeList, upcomingList };
 }
 
-export function renderTasks() {
-  renderSummary();
+function renderGroupedTasksHTML(activeList, { compact, bulkMode, now }) {
+  const groups = new Map();
+  activeList.forEach((t) => {
+    const master = getMasterForTask(state.masters, t);
+    const key = master.name || t.title || 'その他';
+    if (!groups.has(key)) {
+      groups.set(key, { master, items: [] });
+    }
+    groups.get(key).items.push(t);
+  });
 
-  const fTextVal = document.getElementById('fText').value;
-  document.getElementById('fTextClear').classList.toggle('show', fTextVal.length > 0);
+  // マスタ登録順を優先して並べる
+  const masterOrder = new Map(state.masters.map((m, i) => [m.name, i]));
+  const sortedEntries = Array.from(groups.entries()).sort(([nameA], [nameB]) => {
+    const ia = masterOrder.has(nameA) ? masterOrder.get(nameA) : 9999;
+    const ib = masterOrder.has(nameB) ? masterOrder.get(nameB) : 9999;
+    if (ia !== ib) return ia - ib;
+    return nameA.localeCompare(nameB, 'ja');
+  });
+
+  return sortedEntries
+    .map(([name, { master, items }]) => {
+      const collapsed = state.collapsedGroups.has(name);
+      const reset = getNextResetCountdown(master.deadlineTime || '04:00', now);
+      return `<section class="task-group-section${collapsed ? ' is-collapsed' : ''}">
+        <button type="button" class="task-group-header" data-action="toggle-group" data-group-name="${h(
+          name
+        )}">
+          <span class="task-group-left">
+            <span class="task-group-dot" style="background:${h(master.color)}"></span>
+            <span class="task-group-icon">${h(master.icon)}</span>
+            <span class="task-group-title">${h(name)}</span>
+            <span class="task-group-count">${items.length}件</span>
+          </span>
+          <span class="task-group-right">
+            <span class="task-group-reset${reset.isUrgent ? ' urgent' : ''}">${svgIcon(
+              'clock',
+              12
+            )} リセット ${h(reset.text)}</span>
+            <span class="task-group-chevron">${
+              collapsed ? svgIcon('chevronDown', 15) : svgIcon('chevronUp', 15)
+            }</span>
+          </span>
+        </button>
+        ${
+          collapsed
+            ? ''
+            : `<div class="task-group-grid${compact ? ' is-compact' : ''}">${items
+                .map((t) => taskCardHTML(t, { showManual: false, bulkMode, compact }))
+                .join('')}</div>`
+        }
+      </section>`;
+    })
+    .join('');
+}
+
+export function renderTasks() {
+  const now = new Date();
+  renderSummary();
+  renderTitleChips(now);
+  updateViewModeButton();
+
+  const fTextVal = document.getElementById('fText')?.value || '';
+  document.getElementById('fTextClear')?.classList.toggle('show', fTextVal.length > 0);
+
+  const sortKey = document.getElementById('fSort')?.value || 'deadline';
+  const compact = state.settings.viewMode === 'compact';
 
   const hasFilter =
     Boolean(fTextVal.trim()) ||
-    Boolean(document.getElementById('fTitle').value) ||
-    Boolean(document.getElementById('fRepeat').value) ||
+    Boolean(document.getElementById('fTitle')?.value) ||
+    Boolean(document.getElementById('fRepeat')?.value) ||
     Boolean(state.quickFilter);
 
   const { activeList, upcomingList } = getFilteredSortedTasks();
@@ -278,32 +430,42 @@ export function renderTasks() {
   renderBulkBar(activeList);
 
   const filterMeta = document.getElementById('filterMeta');
-  if (hasFilter) {
-    filterMeta.style.display = 'flex';
-    document.getElementById('filterCountText').textContent = `${activeList.length} 件を表示中`;
-  } else {
-    filterMeta.style.display = 'none';
+  if (filterMeta) {
+    if (hasFilter) {
+      filterMeta.style.display = 'flex';
+      const cntEl = document.getElementById('filterCountText');
+      if (cntEl) cntEl.textContent = `${activeList.length} 件を表示中`;
+    } else {
+      filterMeta.style.display = 'none';
+    }
   }
 
   const el = document.getElementById('taskList');
-  const isManual = document.getElementById('fSort').value === 'manual' && !state.bulkMode;
+  if (!el) return;
+  const isManual = sortKey === 'manual' && !state.bulkMode;
+  const isGrouped = sortKey === 'group';
+
+  el.classList.toggle('view-compact', compact);
+  el.classList.toggle('view-grouped', isGrouped);
 
   let html = '';
   if (activeList.length === 0) {
     html = hasFilter
       ? `<div class="empty-state">
-           <div class="eicon">🔍</div>
+           <div class="eicon">${svgIcon('search', 30)}</div>
            <div class="etitle">条件に一致するタスクがありません</div>
            <div class="edesc">検索条件やフィルタを変更してみてください</div>
          </div>`
       : `<div class="empty-state">
-           <div class="eicon">✨</div>
+           <div class="eicon">${svgIcon('sparkles', 30)}</div>
            <div class="etitle">未完了のタスクはありません</div>
-           <div class="edesc">「＋ 新規タスク追加」または右下の＋ボタンから登録しましょう</div>
+           <div class="edesc">「新規タスク追加」または右下の＋ボタンから登録しましょう</div>
          </div>`;
+  } else if (isGrouped) {
+    html = renderGroupedTasksHTML(activeList, { compact, bulkMode: state.bulkMode, now });
   } else {
     html = activeList
-      .map((t) => taskCardHTML(t, { showManual: isManual, bulkMode: state.bulkMode }))
+      .map((t) => taskCardHTML(t, { showManual: isManual, bulkMode: state.bulkMode, compact }))
       .join('');
   }
 
@@ -311,14 +473,18 @@ export function renderTasks() {
   if (!state.quickFilter && upcomingList.length > 0) {
     html += `<div class="upcoming-section">
       <button type="button" class="upcoming-toggle" data-action="toggle-upcoming">
-        <span>🗓️ 開催前・予定（${upcomingList.length}件）</span>
-        <span>${state.upcomingExpanded ? '▲ 閉じる' : '▼ 開く'}</span>
+        <span class="upcoming-toggle-label">${svgIcon('calendar', 14)} 開催前・予定（${
+          upcomingList.length
+        }件）</span>
+        <span class="upcoming-toggle-caret">${
+          state.upcomingExpanded ? svgIcon('chevronUp', 15) : svgIcon('chevronDown', 15)
+        }</span>
       </button>
       ${
         state.upcomingExpanded
-          ? `<div class="upcoming-list">${upcomingList
+          ? `<div class="upcoming-list${compact ? ' is-compact' : ''}">${upcomingList
               .map((t) =>
-                taskCardHTML(t, { showManual: false, bulkMode: state.bulkMode, upcoming: true })
+                taskCardHTML(t, { showManual: false, bulkMode: state.bulkMode, upcoming: true, compact })
               )
               .join('')}</div>`
           : ''
@@ -344,7 +510,9 @@ function renderBulkBar(activeList) {
   const bulkBar = document.getElementById('bulkBar');
   if (bulkBtn) {
     bulkBtn.classList.toggle('active', state.bulkMode);
-    bulkBtn.textContent = state.bulkMode ? '✕ 選択終了' : '☑️ 一括選択';
+    bulkBtn.innerHTML = state.bulkMode
+      ? `${svgIcon('x', 14)}<span>選択終了</span>`
+      : `${svgIcon('checkSquare', 14)}<span>一括選択</span>`;
   }
   if (!bulkBar) return;
 
@@ -361,16 +529,23 @@ function renderBulkBar(activeList) {
 
   bulkBar.style.display = 'flex';
   const count = state.selectedTaskIds.size;
-  document.getElementById('bulkCountText').textContent = `${count}件選択中`;
-  document.getElementById('bulkCompleteBtn').disabled = count === 0;
-  document.getElementById('bulkDeleteBtn').disabled = count === 0;
+  const cntEl = document.getElementById('bulkCountText');
+  if (cntEl) cntEl.textContent = `${count}件選択中`;
+  const cBtn = document.getElementById('bulkCompleteBtn');
+  const dBtn = document.getElementById('bulkDeleteBtn');
+  if (cBtn) cBtn.disabled = count === 0;
+  if (dBtn) dBtn.disabled = count === 0;
 
   const allSelected =
     activeList.length > 0 && activeList.every((t) => state.selectedTaskIds.has(t.id));
-  document.getElementById('bulkSelectAllBtn').textContent = allSelected ? '全解除' : '全選択';
+  const saBtn = document.getElementById('bulkSelectAllBtn');
+  if (saBtn) saBtn.textContent = allSelected ? '全解除' : '全選択';
 }
 
-export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming = false } = {}) {
+export function taskCardHTML(
+  t,
+  { showManual = false, bulkMode = false, upcoming = false, compact = false } = {}
+) {
   const now = new Date();
   const dl = getDeadline(t, now);
   const master = getMasterForTask(state.masters, t);
@@ -383,6 +558,7 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
   let sCls = '';
   let bCls = '';
   let bTxt = '';
+  let isDueToday = false;
   if (isUpc) {
     sCls = 'upcoming';
     bCls = 'upcoming';
@@ -392,9 +568,10 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
       bCls = 'overdue';
       bTxt = fmtDiff(diffMs);
     } else if (diffMs < 86400000) {
-      sCls = 'soon';
+      sCls = 'today';
       bCls = 'today';
       bTxt = fmtDiff(diffMs);
+      isDueToday = true;
     } else if (diffMs < 86400000 * 3) {
       sCls = 'soon';
       bCls = 'soon';
@@ -404,7 +581,8 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
     }
   }
 
-  const accentColor = sCls === 'overdue' ? 'var(--danger)' : master.color;
+  // 左端バーは常にゲームカラーを維持（緊急度はバッジと微細ボーダーで棲み分け）
+  const accentColor = master.color;
   const dlFmt = dl ? fmtDate(dl) + (dlTime && dlTime !== '00:00' ? ` ${dlTime}` : '') : '期限なし';
   const id = h(t.id);
 
@@ -415,47 +593,156 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
     : '';
 
   const dragHandle = showManual
-    ? `<span class="drag-handle" title="ドラッグで並べ替え" aria-label="ドラッグで並べ替え">⋮⋮</span>`
+    ? `<span class="drag-handle" title="ドラッグで並べ替え" aria-label="ドラッグで並べ替え">${svgIcon(
+        'grip',
+        15
+      )}</span>`
     : '';
 
   const manualBtns = showManual
-    ? `<span class="tact-spacer"></span>
-       <button type="button" class="btn btn-ghost btn-sm" data-action="move-up" data-id="${id}" title="上へ">↑</button>
-       <button type="button" class="btn btn-ghost btn-sm" data-action="move-down" data-id="${id}" title="下へ">↓</button>`
+    ? `<button type="button" class="icon-mini-btn" data-action="move-up" data-id="${id}" title="上へ">${svgIcon(
+        'chevronUp',
+        13
+      )}</button>
+       <button type="button" class="icon-mini-btn" data-action="move-down" data-id="${id}" title="下へ">${svgIcon(
+        'chevronDown',
+        13
+      )}</button>`
     : '';
 
-  // サブタスク
+  const overflowMenu = `<div class="card-menu-wrap">
+    <button type="button" class="card-more-btn" data-action="toggle-card-menu" data-id="${id}" title="その他操作" aria-label="その他操作" aria-expanded="false">
+      ${svgIcon('more', 16)}
+    </button>
+    <div class="card-menu-dropdown" role="menu">
+      <button type="button" class="card-menu-item" data-action="edit" data-id="${id}" role="menuitem">${svgIcon(
+        'edit',
+        14
+      )}<span>編集</span></button>
+      <button type="button" class="card-menu-item" data-action="duplicate" data-id="${id}" role="menuitem">${svgIcon(
+        'copy',
+        14
+      )}<span>複製</span></button>
+      ${
+        rep && t.carryOver
+          ? `<button type="button" class="card-menu-item warn" data-action="skip" data-id="${id}" role="menuitem">${svgIcon(
+              'skip',
+              14
+            )}<span>今回をスキップ</span></button>`
+          : ''
+      }
+      <button type="button" class="card-menu-item danger" data-action="delete" data-id="${id}" role="menuitem">${svgIcon(
+        'trash',
+        14
+      )}<span>削除</span></button>
+    </div>
+  </div>`;
+
+  const swipeWrapStart = `<div class="tcard-swipe-wrap">
+    <div class="swipe-bg swipe-bg-complete" aria-hidden="true">${svgIcon('check', 18)}<span>完了</span></div>
+    <div class="swipe-bg swipe-bg-edit" aria-hidden="true"><span>編集</span>${svgIcon('edit', 17)}</div>`;
+  const swipeWrapEnd = `</div>`;
+
+  // コンパクト表示モード
+  if (compact) {
+    const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
+    const subMini =
+      subtasks.length > 0
+        ? `<span class="compact-sub-pill">${svgIcon('checkSquare', 11)} ${
+            subtasks.filter((s) => s.done).length
+          }/${subtasks.length}</span>`
+        : '';
+
+    return `${swipeWrapStart}<div class="tcard tcard-compact ${sCls}${
+      bulkMode && state.selectedTaskIds.has(t.id) ? ' selected' : ''
+    }" data-task-id="${id}" style="--card-accent:${h(accentColor)}">
+      <div class="compact-left">
+        ${
+          bulkMode
+            ? bulkCheckbox
+            : `<button type="button" class="quick-complete-circle" data-action="complete" data-id="${id}" title="完了にする" aria-label="完了にする">${svgIcon(
+                'check',
+                13
+              )}</button>`
+        }
+        ${dragHandle}
+        <div class="compact-main">
+          <div class="compact-title-row">
+            <span class="compact-game-icon" title="${h(t.title)}">${h(master.icon)}</span>
+            <span class="ttitle">${h(t.event || t.title)}</span>
+            ${rep ? `<span class="compact-rep-icon" title="${h(dlLabel(t))}">${svgIcon('repeat', 12)}</span>` : ''}
+            ${subMini}
+          </div>
+          <div class="compact-sub-row">
+            <span class="compact-game-name">${h(t.title)}</span>
+            <span class="compact-dot">·</span>
+            <span class="compact-dl-date">${h(dlFmt)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="compact-right">
+        ${bTxt ? `<span class="dbadge ${bCls}">${h(bTxt)}</span>` : ''}
+        ${manualBtns}
+        ${overflowMenu}
+      </div>
+    </div>${swipeWrapEnd}`;
+  }
+
+  // 通常カード表示モード：サブタスク（進捗バー＆折りたたみ）
   const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
   let subtasksHtml = '';
   if (subtasks.length > 0) {
     const doneSub = subtasks.filter((s) => s.done).length;
-    subtasksHtml = `<div class="subtask-list">
-      <div class="subtask-summary">☑ チェックリスト（${doneSub}/${subtasks.length}）</div>
-      ${subtasks
-        .map(
-          (s) => `<label class="subtask-item${s.done ? ' is-done' : ''}">
-            <input type="checkbox" data-action="toggle-subtask" data-id="${id}" data-sub-id="${h(s.id)}" ${
-              s.done ? 'checked' : ''
-            }>
-            <span>${h(s.text)}</span>
-          </label>`
-        )
-        .join('')}
+    const subPct = Math.round((doneSub / subtasks.length) * 100);
+    const expanded = state.subtaskExpandState.has(t.id)
+      ? state.subtaskExpandState.get(t.id)
+      : subtasks.length <= 3;
+
+    subtasksHtml = `<div class="subtask-list${expanded ? '' : ' is-collapsed'}">
+      <button type="button" class="subtask-header-btn" data-action="toggle-subtasks-panel" data-id="${id}">
+        <span class="subtask-summary">${svgIcon('checkSquare', 13)} チェックリスト（${doneSub}/${
+          subtasks.length
+        }）</span>
+        <span class="subtask-header-right">
+          <span class="subtask-mini-bar"><span class="subtask-mini-fill" style="width:${subPct}%"></span></span>
+          <span class="subtask-caret">${
+            expanded ? svgIcon('chevronUp', 13) : svgIcon('chevronDown', 13)
+          }</span>
+        </span>
+      </button>
+      ${
+        expanded
+          ? `<div class="subtask-items">${subtasks
+              .map(
+                (s) => `<label class="subtask-item${s.done ? ' is-done' : ''}">
+                  <input type="checkbox" data-action="toggle-subtask" data-id="${id}" data-sub-id="${h(
+                    s.id
+                  )}" ${s.done ? 'checked' : ''}>
+                  <span>${h(s.text)}</span>
+                </label>`
+              )
+              .join('')}</div>`
+          : ''
+      }
     </div>`;
   }
 
   const startBadge = isUpc
-    ? `<span class="dbadge upcoming">🗓️ 開始: ${h(fmtDate(t.startDate))}${
+    ? `<span class="dbadge upcoming">${svgIcon('calendar', 12)} 開始: ${h(fmtDate(t.startDate))}${
         t.startTime ? ` ${h(t.startTime)}` : ''
       }</span>`
     : '';
 
-  const skipBtn =
-    rep && t.carryOver
-      ? `<button type="button" class="btn btn-soft-warning btn-sm" data-action="skip" data-id="${id}" title="今回をスキップして次回へ">⏭ スキップ</button>`
-      : '';
+  // 今日期限のカードにマスタリセット時刻カウントダウンを表示（独自時刻未指定時）
+  let resetPill = '';
+  if (isDueToday && !hasCustomTime && master.deadlineTime) {
+    const reset = getNextResetCountdown(master.deadlineTime, now);
+    resetPill = `<span class="reset-live-badge${reset.isUrgent ? ' urgent' : ''}" title="マスタ設定のリセット時刻 ${h(
+      master.deadlineTime
+    )}">リセットまで ${h(reset.text)}</span>`;
+  }
 
-  return `<div class="tcard ${sCls}${
+  return `${swipeWrapStart}<div class="tcard ${sCls}${
     bulkMode && state.selectedTaskIds.has(t.id) ? ' selected' : ''
   }" data-task-id="${id}" style="--card-accent:${h(accentColor)}">
     <div class="tcard-head">
@@ -464,9 +751,12 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
         ${dragHandle}
         <div class="ttitle">${h(t.event || t.title)}</div>
       </div>
-      <span class="badge ${rep ? 'badge-r' : 'badge-o'}">${
-        rep ? (t.carryOver ? '🔁 繰返(持越)' : '🔁 繰り返し') : '📌 1回'
-      }</span>
+      <div class="tcard-head-right">
+        <span class="badge ${rep ? 'badge-r' : 'badge-o'}">${
+          rep ? svgIcon('repeat', 11) : svgIcon('pin', 11)
+        }<span>${rep ? (t.carryOver ? '繰返(持越)' : '繰り返し') : '1回'}</span></span>
+        ${overflowMenu}
+      </div>
     </div>
     <div class="game-tag">
       <span class="game-color-dot" style="background:${h(master.color)}"></span>
@@ -474,21 +764,29 @@ export function taskCardHTML(t, { showManual = false, bulkMode = false, upcoming
     </div>
     <div class="tmeta">
       ${startBadge}
-      <span class="dbadge ${bCls}">⏰ ${h(dlFmt)}${hasCustomTime ? ' ★' : ''}</span>
+      <span class="dbadge ${bCls}">${svgIcon('clock', 12)} ${h(dlFmt)}${hasCustomTime ? ' ★' : ''}</span>
       ${bTxt ? `<span class="dbadge ${bCls}">${h(bTxt)}</span>` : ''}
-      <span>${h(dlLabel(t))}</span>
+      ${resetPill}
+      <span class="tmeta-rule">${h(dlLabel(t))}</span>
     </div>
     ${t.memo ? `<div class="tmemo">${h(t.memo)}</div>` : ''}
     ${subtasksHtml}
     <div class="tact">
-      <button type="button" class="btn btn-soft-success btn-sm" data-action="complete" data-id="${id}">✅ 完了</button>
-      ${skipBtn}
-      <button type="button" class="btn btn-soft-primary btn-sm" data-action="edit" data-id="${id}">✏️ 編集</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="duplicate" data-id="${id}" title="複製">📄</button>
-      <button type="button" class="btn btn-soft-danger btn-sm" data-action="delete" data-id="${id}" title="削除">🗑</button>
-      ${manualBtns}
+      <button type="button" class="btn btn-soft-success btn-sm" data-action="complete" data-id="${id}">${svgIcon(
+        'check',
+        14
+      )}<span>完了</span></button>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-id="${id}">${svgIcon(
+        'edit',
+        13
+      )}<span>編集</span></button>
+      ${
+        showManual
+          ? `<span class="tact-spacer"></span>${manualBtns}`
+          : ''
+      }
     </div>
-  </div>`;
+  </div>${swipeWrapEnd}`;
 }
 
 export function reorderManualTask(fromId, toId) {
@@ -520,16 +818,15 @@ export function moveTask(id, dir) {
 }
 
 // ================================================================
-// 完了タスク描画
+// 完了タスク描画・履歴メンテナンス
 // ================================================================
-export function renderDone() {
-  const fTextEl = document.getElementById('fDoneText');
-  const fText = fTextEl.value.trim().toLowerCase();
-  document.getElementById('fDoneTextClear').classList.toggle('show', fTextEl.value.length > 0);
-  const sortKey = document.getElementById('fDoneSort').value;
-  const el = document.getElementById('doneList');
+export function getFilteredDoneTasks() {
+  const fText = (document.getElementById('fDoneText')?.value || '').trim().toLowerCase();
+  const fTitle = document.getElementById('fDoneTitle')?.value || '';
+  const sortKey = document.getElementById('fDoneSort')?.value || 'completedAt';
 
   const list = state.doneTasks.filter((c) => {
+    if (fTitle && c.title !== fTitle) return false;
     if (!fText) return true;
     const hay = `${c.title} ${c.event || ''} ${c.memo || ''}`.toLowerCase();
     return hay.includes(fText);
@@ -542,10 +839,25 @@ export function renderDone() {
   } else if (sortKey === 'title') {
     list.sort((a, b) => a.title.localeCompare(b.title, 'ja'));
   }
+  return list;
+}
+
+export function renderDone() {
+  const fTextEl = document.getElementById('fDoneText');
+  document.getElementById('fDoneTextClear')?.classList.toggle('show', (fTextEl?.value || '').length > 0);
+  const el = document.getElementById('doneList');
+  if (!el) return;
+
+  const list = getFilteredDoneTasks();
+
+  const metaEl = document.getElementById('doneCountMeta');
+  if (metaEl) metaEl.textContent = `${list.length} 件の履歴`;
+  const clearBtn = document.getElementById('clearVisibleDoneBtn');
+  if (clearBtn) clearBtn.disabled = list.length === 0;
 
   if (list.length === 0) {
     el.innerHTML = `<div class="empty-state">
-      <div class="eicon">✅</div>
+      <div class="eicon">${svgIcon('checkCircle', 30)}</div>
       <div class="etitle">完了済みタスクはありません</div>
       <div class="edesc">タスクを完了するとここに履歴が表示されます</div>
     </div>`;
@@ -565,21 +877,27 @@ export function doneCardHTML(c) {
     <div class="tcard-head">
       <div class="ttitle">${h(c.event || c.title)}</div>
       <span class="badge ${c.isRepeat ? 'badge-r' : 'badge-o'}">${
-        c.isRepeat ? '🔁 繰り返し' : '📌 1回'
-      }</span>
+        c.isRepeat ? svgIcon('repeat', 11) : svgIcon('pin', 11)
+      }<span>${c.isRepeat ? '繰り返し' : '1回'}</span></span>
     </div>
     <div class="game-tag">
       <span class="game-color-dot" style="background:${h(master.color)}"></span>
       <span>${h(master.icon)} ${h(c.title)}</span>
     </div>
     <div class="tmeta">
-      ${c.deadline ? `<span class="dbadge">⏰ 期限: ${h(fmtDate(c.deadline))}</span>` : ''}
+      ${c.deadline ? `<span class="dbadge">${svgIcon('clock', 12)} 期限: ${h(fmtDate(c.deadline))}</span>` : ''}
       <span>完了: ${h(new Date(c.completedAt).toLocaleDateString('ja-JP'))}${h(autoDelTxt)}</span>
     </div>
     ${c.memo ? `<div class="tmemo">${h(c.memo)}</div>` : ''}
     <div class="tact">
-      <button type="button" class="btn btn-soft-warning btn-sm" data-action="uncomplete" data-id="${id}">↩️ 未完了に戻す</button>
-      <button type="button" class="btn btn-soft-danger btn-sm" data-action="delete-done" data-id="${id}">🗑 削除</button>
+      <button type="button" class="btn btn-soft-warning btn-sm" data-action="uncomplete" data-id="${id}">${svgIcon(
+        'undo',
+        13
+      )}<span>未完了に戻す</span></button>
+      <button type="button" class="btn btn-soft-danger btn-sm" data-action="delete-done" data-id="${id}">${svgIcon(
+        'trash',
+        13
+      )}<span>削除</span></button>
     </div>
   </div>`;
 }
@@ -1173,9 +1491,27 @@ export function skipRepeatTask(id) {
   showToast(`次回期限（${fmtDate(nextDl)}）へスキップしました`, { duration: 2400 });
 }
 
+export function toggleTaskGroup(groupName) {
+  if (!groupName) return;
+  if (state.collapsedGroups.has(groupName)) state.collapsedGroups.delete(groupName);
+  else state.collapsedGroups.add(groupName);
+  renderTasks();
+}
+
+export function toggleSubtaskPanel(taskId) {
+  const t = state.tasks.find((x) => x.id === taskId);
+  if (!t || !Array.isArray(t.subtasks)) return;
+  const current = state.subtaskExpandState.has(taskId)
+    ? state.subtaskExpandState.get(taskId)
+    : t.subtasks.length <= 3;
+  state.subtaskExpandState.set(taskId, !current);
+  renderTasks();
+}
+
 export async function deleteTask(id) {
   const target = state.tasks.find((t) => t.id === id);
-  const label = target ? target.event || target.title : 'このタスク';
+  if (!target) return;
+  const label = target.event || target.title || 'このタスク';
   const ok = await showConfirm({
     title: 'タスクを削除',
     message: `「${label}」を削除しますか？`,
@@ -1184,12 +1520,32 @@ export async function deleteTask(id) {
   });
   if (!ok) return;
 
+  const backupTask = JSON.parse(JSON.stringify(target));
+  const backupOrderIdx = state.settings.manualOrder.indexOf(id);
+
   state.tasks = state.tasks.filter((t) => t.id !== id);
   state.settings.manualOrder = state.settings.manualOrder.filter((i) => i !== id);
   state.selectedTaskIds.delete(id);
   scheduleSave();
   triggerRenderAll();
-  showToast('タスクを削除しました', { duration: 2400 });
+
+  showToast(`「${label}」を削除しました`, {
+    actionLabel: '元に戻す',
+    onAction: () => {
+      if (!state.tasks.some((t) => t.id === backupTask.id)) {
+        state.tasks.push(backupTask);
+        if (backupOrderIdx >= 0) {
+          state.settings.manualOrder.splice(backupOrderIdx, 0, backupTask.id);
+        } else {
+          state.settings.manualOrder.push(backupTask.id);
+        }
+        scheduleSave();
+        triggerRenderAll();
+        showToast('削除を取り消しました', { duration: 2200 });
+      }
+    },
+    duration: 5000,
+  });
 }
 
 function completeTaskCore(id) {
@@ -1252,13 +1608,13 @@ export function completeTask(id) {
     type: 'success',
     actionLabel: '元に戻す',
     onAction: () => uncomplete(res.doneId),
-    duration: 4500,
+    duration: 5000,
   });
 }
 
-export function uncomplete(doneId) {
+function uncompleteCore(doneId) {
   const e = state.doneTasks.find((x) => x.id === doneId);
-  if (!e) return;
+  if (!e) return false;
   state.doneTasks = state.doneTasks.filter((x) => x.id !== doneId);
 
   if (e.isRepeat) {
@@ -1288,13 +1644,31 @@ export function uncomplete(doneId) {
     state.tasks.push(stripUndefined(r));
     state.settings.manualOrder.push(r.id);
   }
+  return true;
+}
 
+export function uncomplete(doneId) {
+  if (!uncompleteCore(doneId)) return;
   scheduleSave();
   triggerRenderAll();
   showToast('未完了に戻しました', { duration: 2200 });
 }
 
+function uncompleteBatch(doneIds) {
+  let count = 0;
+  doneIds.forEach((id) => {
+    if (uncompleteCore(id)) count++;
+  });
+  if (count > 0) {
+    scheduleSave();
+    triggerRenderAll();
+    showToast(`${count} 件を未完了に戻しました`, { duration: 2400 });
+  }
+}
+
 export async function deleteDone(id) {
+  const target = state.doneTasks.find((x) => x.id === id);
+  if (!target) return;
   const ok = await showConfirm({
     title: '完了履歴を削除',
     message: 'この完了済みタスクを削除しますか？',
@@ -1302,10 +1676,91 @@ export async function deleteDone(id) {
     danger: true,
   });
   if (!ok) return;
+
+  const backup = JSON.parse(JSON.stringify(target));
   state.doneTasks = state.doneTasks.filter((x) => x.id !== id);
   scheduleSave();
   triggerRenderAll();
-  showToast('完了履歴を削除しました', { duration: 2200 });
+  showToast('完了履歴を削除しました', {
+    actionLabel: '元に戻す',
+    onAction: () => {
+      if (!state.doneTasks.some((x) => x.id === backup.id)) {
+        state.doneTasks.push(backup);
+        scheduleSave();
+        triggerRenderAll();
+        showToast('完了履歴を復元しました', { duration: 2200 });
+      }
+    },
+    duration: 5000,
+  });
+}
+
+export async function purgeOldDoneTasks(days = 7) {
+  const cutoff = Date.now() - days * 86400000;
+  const targets = state.doneTasks.filter(
+    (c) => c.completedAt && new Date(c.completedAt).getTime() < cutoff
+  );
+  if (targets.length === 0) {
+    showToast(`${days}日以上前の完了履歴はありません`, { duration: 2200 });
+    return;
+  }
+  const ok = await showConfirm({
+    title: '古い履歴を削除',
+    message: `${days}日以上前に完了した ${targets.length} 件の履歴を削除しますか？`,
+    confirmText: `${targets.length}件を削除`,
+    danger: true,
+  });
+  if (!ok) return;
+
+  const backup = JSON.parse(JSON.stringify(targets));
+  const idSet = new Set(targets.map((c) => c.id));
+  state.doneTasks = state.doneTasks.filter((c) => !idSet.has(c.id));
+  scheduleSave();
+  triggerRenderAll();
+  showToast(`${targets.length} 件の古い履歴を削除しました`, {
+    actionLabel: '元に戻す',
+    onAction: () => {
+      const existing = new Set(state.doneTasks.map((c) => c.id));
+      backup.forEach((c) => {
+        if (!existing.has(c.id)) state.doneTasks.push(c);
+      });
+      scheduleSave();
+      triggerRenderAll();
+      showToast('削除した履歴を復元しました', { duration: 2200 });
+    },
+    duration: 5000,
+  });
+}
+
+export async function clearVisibleDoneTasks() {
+  const targets = getFilteredDoneTasks();
+  if (targets.length === 0) return;
+  const ok = await showConfirm({
+    title: '表示中の履歴を一括削除',
+    message: `現在表示中の ${targets.length} 件の完了履歴をすべて削除しますか？`,
+    confirmText: `${targets.length}件を削除`,
+    danger: true,
+  });
+  if (!ok) return;
+
+  const backup = JSON.parse(JSON.stringify(targets));
+  const idSet = new Set(targets.map((c) => c.id));
+  state.doneTasks = state.doneTasks.filter((c) => !idSet.has(c.id));
+  scheduleSave();
+  triggerRenderAll();
+  showToast(`${targets.length} 件の完了履歴を削除しました`, {
+    actionLabel: '元に戻す',
+    onAction: () => {
+      const existing = new Set(state.doneTasks.map((c) => c.id));
+      backup.forEach((c) => {
+        if (!existing.has(c.id)) state.doneTasks.push(c);
+      });
+      scheduleSave();
+      triggerRenderAll();
+      showToast('削除した履歴を復元しました', { duration: 2200 });
+    },
+    duration: 5000,
+  });
 }
 
 // ================================================================
@@ -1345,12 +1800,21 @@ export async function bulkCompleteSelected() {
   });
   if (!ok) return;
 
-  ids.forEach((id) => completeTaskCore(id));
+  const doneIds = [];
+  ids.forEach((id) => {
+    const res = completeTaskCore(id);
+    if (res) doneIds.push(res.doneId);
+  });
   state.selectedTaskIds.clear();
   state.bulkMode = false;
   scheduleSave();
   triggerRenderAll();
-  showToast(`${ids.length} 件のタスクを完了しました`, { type: 'success', duration: 2600 });
+  showToast(`${doneIds.length} 件のタスクを完了しました`, {
+    type: 'success',
+    actionLabel: '元に戻す',
+    onAction: () => uncompleteBatch(doneIds),
+    duration: 5000,
+  });
 }
 
 export async function bulkDeleteSelected() {
@@ -1358,20 +1822,36 @@ export async function bulkDeleteSelected() {
   if (ids.length === 0) return;
   const ok = await showConfirm({
     title: '一括削除',
-    message: `選択中の ${ids.length} 件のタスクをまとめて削除しますか？この操作は取り消せません。`,
+    message: `選択中の ${ids.length} 件のタスクをまとめて削除しますか？`,
     confirmText: '削除する',
     danger: true,
   });
   if (!ok) return;
 
   const idSet = new Set(ids);
+  const backupTasks = JSON.parse(JSON.stringify(state.tasks.filter((t) => idSet.has(t.id))));
+  const backupOrder = [...state.settings.manualOrder];
+
   state.tasks = state.tasks.filter((t) => !idSet.has(t.id));
   state.settings.manualOrder = state.settings.manualOrder.filter((i) => !idSet.has(i));
   state.selectedTaskIds.clear();
   state.bulkMode = false;
   scheduleSave();
   triggerRenderAll();
-  showToast(`${ids.length} 件のタスクを削除しました`, { duration: 2600 });
+  showToast(`${backupTasks.length} 件のタスクを削除しました`, {
+    actionLabel: '元に戻す',
+    onAction: () => {
+      const existing = new Set(state.tasks.map((t) => t.id));
+      backupTasks.forEach((t) => {
+        if (!existing.has(t.id)) state.tasks.push(t);
+      });
+      state.settings.manualOrder = backupOrder;
+      scheduleSave();
+      triggerRenderAll();
+      showToast('一括削除を取り消しました', { duration: 2200 });
+    },
+    duration: 5000,
+  });
 }
 
 export async function completeTodayTasks() {
@@ -1397,11 +1877,17 @@ export async function completeTodayTasks() {
   });
   if (!ok) return;
 
-  targets.forEach((t) => completeTaskCore(t.id));
+  const doneIds = [];
+  targets.forEach((t) => {
+    const res = completeTaskCore(t.id);
+    if (res) doneIds.push(res.doneId);
+  });
   scheduleSave();
   triggerRenderAll();
-  showToast(`${targets.length} 件のタスクをまとめて完了しました`, {
+  showToast(`${doneIds.length} 件のタスクをまとめて完了しました`, {
     type: 'success',
-    duration: 2800,
+    actionLabel: '元に戻す',
+    onAction: () => uncompleteBatch(doneIds),
+    duration: 5000,
   });
 }

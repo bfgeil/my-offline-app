@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="ゲームのデイリー・ウィークリー・イベント期限をオフライン対応＆クラウド同期でスマートに管理するタスク管理PWAアプリ">
 <meta name="theme-color" content="#2563eb">
 <title>ゲームタスク管理</title>
@@ -21,7 +21,9 @@
   <div class="header-shell">
     <div class="header-inner">
       <div class="brand">
-        <span class="brand-logo" aria-hidden="true">🎮</span>
+        <span class="brand-logo" aria-hidden="true">
+          <svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+        </span>
         <h1>ゲームタスク管理</h1>
       </div>
       <div class="header-actions">
@@ -29,27 +31,64 @@
           <span class="sync-dot"></span>
           <span class="sync-text">オフライン</span>
         </span>
-        <button type="button" class="icon-btn" id="themeToggleBtn" title="テーマ切替" aria-label="テーマ切替">🌗</button>
-        <button type="button" class="icon-btn" id="notifBtn" title="リマインダー通知設定" aria-label="リマインダー通知設定">
-          🔔
-          <span class="notif-dot" id="notifActiveDot" style="display:none"></span>
+        <button type="button" class="icon-btn" id="masterBtn" title="タイトルマスタ管理" aria-label="タイトルマスタ管理">
+          <svg class="svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         </button>
-        <button type="button" class="icon-btn" id="masterBtn" title="タイトルマスタ管理" aria-label="タイトルマスタ管理">🗂️</button>
-        <button type="button" class="icon-btn" id="ieBtn" title="インポート / エクスポート" aria-label="インポート / エクスポート">📦</button>
-        <button type="button" class="icon-btn" id="authActionBtn" title="アカウント" aria-label="アカウント">🔑</button>
+        <div class="settings-menu-wrap" id="settingsMenuWrap">
+          <button type="button" class="icon-btn" id="settingsMenuBtn" title="設定・メニュー" aria-label="設定・メニュー" aria-expanded="false" aria-haspopup="menu">
+            <svg class="svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="notif-dot" id="notifActiveDot" style="display:none"></span>
+          </button>
+          <div class="settings-dropdown" id="settingsMenu" role="menu" aria-label="設定メニュー">
+            <button type="button" class="menu-item" id="themeToggleBtn" role="menuitem">
+              <span class="menu-item-icon" id="themeMenuIcon"></span>
+              <span class="menu-item-label">テーマ切替</span>
+              <span class="menu-item-meta" id="themeMenuLabel">自動</span>
+            </button>
+            <button type="button" class="menu-item" id="notifBtn" role="menuitem">
+              <span class="menu-item-icon">
+                <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </span>
+              <span class="menu-item-label">リマインダー通知</span>
+              <span class="menu-item-meta" id="notifMenuLabel">OFF</span>
+            </button>
+            <button type="button" class="menu-item" id="ieBtn" role="menuitem">
+              <span class="menu-item-icon">
+                <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              </span>
+              <span class="menu-item-label">インポート / エクスポート</span>
+            </button>
+            <div class="menu-divider"></div>
+            <button type="button" class="menu-item" id="authActionBtn" role="menuitem">
+              <span class="menu-item-icon" id="authMenuIcon">
+                <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+              </span>
+              <span class="menu-item-label" id="authMenuLabel">Googleでログイン</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     <nav class="tabs-wrap" id="tabsWrap" style="display:none" aria-label="メインナビゲーション">
       <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="task" role="tab">
-          <span>📋 タスク</span>
+        <button type="button" class="tab active" data-tab="task" role="tab" aria-selected="true">
+          <span class="tab-icon" aria-hidden="true">
+            <svg class="svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </span>
+          <span class="tab-label">タスク</span>
           <span class="tab-count" id="tabTaskCount">0</span>
         </button>
-        <button type="button" class="tab" data-tab="cal" role="tab">
-          <span>📅 カレンダー</span>
+        <button type="button" class="tab" data-tab="cal" role="tab" aria-selected="false">
+          <span class="tab-icon" aria-hidden="true">
+            <svg class="svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </span>
+          <span class="tab-label">カレンダー</span>
         </button>
-        <button type="button" class="tab" data-tab="done" role="tab">
-          <span>✅ 完了</span>
+        <button type="button" class="tab" data-tab="done" role="tab" aria-selected="false">
+          <span class="tab-icon" aria-hidden="true">
+            <svg class="svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </span>
+          <span class="tab-label">完了</span>
           <span class="tab-count" id="tabDoneCount">0</span>
         </button>
       </div>
@@ -60,7 +99,9 @@
 <main class="main-container">
   <!-- ログイン / 開始画面 -->
   <section id="loginPage" class="login-wrap">
-    <div class="login-icon" aria-hidden="true">🎮</div>
+    <div class="login-icon" aria-hidden="true">
+      <svg class="svg-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+    </div>
     <h2>ゲームタスク管理</h2>
     <p>ゲームのデイリー・イベント期限をすっきり管理。<br>Googleログインで複数端末とリアルタイム同期、<br>またはログインなしでオフライン利用もできます。</p>
     <div class="login-actions">
@@ -81,7 +122,7 @@
             <div class="summary-top">
               <div class="summary-top-left">
                 <span class="summary-heading">今日の進捗</span>
-                <button type="button" class="streak-badge" id="streakBadge" title="達成統計・過去7日間グラフを表示">📊 統計</button>
+                <button type="button" class="streak-badge" id="streakBadge" title="達成統計・過去7日間グラフを表示">統計</button>
               </div>
               <span class="summary-progress-text" id="summaryProgressText">読み込み中...</span>
             </div>
@@ -110,9 +151,18 @@
           </div>
 
           <div class="task-cta-row">
-            <button type="button" class="btn btn-primary btn-lg add-task-btn" id="addTaskBtn">＋ 新規タスク追加</button>
-            <button type="button" class="btn btn-soft-success btn-sm" id="completeTodayBtn" title="期限超過・今日までのタスクを一括完了">⚡ 今日完了</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="bulkToggleBtn" title="複数タスクを選択して一括操作">☑️ 一括選択</button>
+            <button type="button" class="btn btn-primary btn-lg add-task-btn" id="addTaskBtn">
+              <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>新規タスク追加</span>
+            </button>
+            <button type="button" class="btn btn-soft-success btn-sm" id="completeTodayBtn" title="期限超過・今日までのタスクを一括完了">
+              <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>今日完了</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="bulkToggleBtn" title="複数タスクを選択して一括操作">
+              <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>一括選択</span>
+            </button>
           </div>
 
           <div class="shortcut-card" aria-label="キーボードショートカット">
@@ -131,18 +181,22 @@
             <span class="bulk-count" id="bulkCountText">0件選択中</span>
             <div class="bulk-actions">
               <button type="button" class="btn btn-ghost btn-sm" id="bulkSelectAllBtn">全選択</button>
-              <button type="button" class="btn btn-success btn-sm" id="bulkCompleteBtn" disabled>✅ 一括完了</button>
-              <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn" disabled>🗑 一括削除</button>
+              <button type="button" class="btn btn-success btn-sm" id="bulkCompleteBtn" disabled>一括完了</button>
+              <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn" disabled>一括削除</button>
             </div>
           </div>
 
           <div class="filter-bar">
             <div class="search-row">
-              <span class="search-icon" aria-hidden="true">🔍</span>
+              <span class="search-icon" aria-hidden="true">
+                <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
               <input type="text" id="fText" class="search-input" placeholder="タイトル・イベント・メモを検索">
-              <button type="button" class="search-clear" id="fTextClear" aria-label="検索をクリア">✕</button>
+              <button type="button" class="search-clear" id="fTextClear" aria-label="検索をクリア">
+                <svg class="svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
             </div>
-            <div class="frow">
+            <div class="frow filter-controls-row">
               <select id="fTitle" class="fi" aria-label="タイトル絞り込み"></select>
               <select id="fRepeat" class="fi" aria-label="種類絞り込み">
                 <option value="">全種類</option>
@@ -151,16 +205,21 @@
               </select>
               <select id="fSort" class="fi" aria-label="並び順">
                 <option value="deadline">期限順</option>
+                <option value="group">タイトル別グループ</option>
                 <option value="title">タイトル順</option>
                 <option value="created">登録順</option>
                 <option value="manual">手動（ドラッグ）</option>
               </select>
+              <button type="button" class="icon-btn view-toggle-btn" id="viewModeToggleBtn" title="表示切替（カード / コンパクト）" aria-label="表示切替"></button>
             </div>
             <div class="filter-meta" id="filterMeta" style="display:none">
               <span id="filterCountText"></span>
               <button type="button" class="filter-reset-btn" id="filterResetBtn">フィルタ解除</button>
             </div>
           </div>
+
+          <!-- タイトル別クイックフィルタチップ（リセットカウントダウン付き） -->
+          <div class="title-chips-bar" id="titleChips" aria-label="タイトルクイックフィルタ"></div>
 
           <div id="taskList">
             <div class="empty-state"><div class="etitle">読み込み中...</div></div>
@@ -175,15 +234,24 @@
         <div class="card cal-main-card">
           <div class="cal-nav">
             <div class="cal-nav-left">
-              <button type="button" class="btn btn-ghost btn-sm" id="calPrevBtn" aria-label="前月">◀</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="calPrevBtn" aria-label="前月">
+                <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
               <button type="button" class="btn btn-ghost btn-sm" id="calTodayBtn">今日</button>
             </div>
             <h3 id="calLabel"></h3>
             <div class="cal-nav-right">
-              <button type="button" class="btn btn-ghost btn-sm" id="calNextBtn" aria-label="翌月">▶</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="calNextBtn" aria-label="翌月">
+                <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
             </div>
           </div>
           <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span class="cal-legend-item"><span class="cal-legend-dot solid"></span>現在期限</span>
+            <span class="cal-legend-item"><span class="cal-legend-dot preview"></span>繰り返し予定（未来）</span>
+            <span class="cal-legend-item"><span class="cal-legend-dot done"></span>完了済み</span>
+          </div>
         </div>
 
         <div id="calDetail" class="card cal-detail-card" style="display:none">
@@ -200,16 +268,28 @@
     <section id="page-done" class="page">
       <div class="filter-bar">
         <div class="search-row">
-          <span class="search-icon" aria-hidden="true">🔍</span>
+          <span class="search-icon" aria-hidden="true">
+            <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
           <input type="text" id="fDoneText" class="search-input" placeholder="完了済みタスク・メモを検索">
-          <button type="button" class="search-clear" id="fDoneTextClear" aria-label="検索をクリア">✕</button>
+          <button type="button" class="search-clear" id="fDoneTextClear" aria-label="検索をクリア">
+            <svg class="svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
         <div class="frow">
+          <select id="fDoneTitle" class="fi" aria-label="完了タスクのタイトル絞り込み"></select>
           <select id="fDoneSort" class="fi" aria-label="完了タスクの並び順">
             <option value="completedAt">完了日順</option>
             <option value="deadline">期限順</option>
             <option value="title">タイトル順</option>
           </select>
+        </div>
+        <div class="done-maint-bar" id="doneMaintBar">
+          <span class="done-maint-count" id="doneCountMeta">0 件の履歴</span>
+          <div class="done-maint-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="purgeOldDoneBtn">7日以上前を削除</button>
+            <button type="button" class="btn btn-soft-danger btn-sm" id="clearVisibleDoneBtn">表示中を一括削除</button>
+          </div>
         </div>
       </div>
       <div id="doneList"></div>
@@ -221,16 +301,24 @@
 <!-- タスク追加/編集モーダル -->
 <div class="overlay" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
   <div class="modal">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
       <h2 id="taskModalTitle">新規タスク追加</h2>
-      <button type="button" class="xbtn" data-close-modal="taskModal" aria-label="閉じる">✕</button>
+      <button type="button" class="xbtn" data-close-modal="taskModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div class="template-bar">
       <select id="templateSelect" class="fi" aria-label="テンプレート読み込み">
         <option value="">テンプレートから読み込み...</option>
       </select>
-      <button type="button" class="btn btn-ghost btn-sm" id="saveTemplateBtn" title="現在の入力をテンプレート保存">💾 保存</button>
-      <button type="button" class="btn btn-soft-danger btn-sm" id="deleteTemplateBtn" title="選択中テンプレートを削除" style="display:none">🗑</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="saveTemplateBtn" title="現在の入力をテンプレート保存">
+        <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        <span>保存</span>
+      </button>
+      <button type="button" class="btn btn-soft-danger btn-sm" id="deleteTemplateBtn" title="選択中テンプレートを削除" style="display:none" aria-label="選択中テンプレートを削除">
+        <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
     </div>
     <div class="modal-two-col">
       <div class="form-group">
@@ -351,9 +439,12 @@
 <!-- マスタ管理モーダル -->
 <div class="overlay" id="masterModal" role="dialog" aria-modal="true">
   <div class="modal">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
-      <h2>🗂️ タイトルマスタ</h2>
-      <button type="button" class="xbtn" data-close-modal="masterModal" aria-label="閉じる">✕</button>
+      <h2>タイトルマスタ</h2>
+      <button type="button" class="xbtn" data-close-modal="masterModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div id="masterListEl"></div>
     <button type="button" class="btn btn-primary btn-block" id="addMasterBtn" style="margin-top:14px">＋ 新規タイトル追加</button>
@@ -363,9 +454,12 @@
 <!-- マスタ編集モーダル -->
 <div class="overlay" id="masterEditModal" role="dialog" aria-modal="true" aria-labelledby="masterEditTitle">
   <div class="modal">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
       <h2 id="masterEditTitle">マスタ追加</h2>
-      <button type="button" class="xbtn" data-close-modal="masterEditModal" aria-label="閉じる">✕</button>
+      <button type="button" class="xbtn" data-close-modal="masterEditModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div class="form-group">
       <label for="meName">タイトル名</label>
@@ -408,9 +502,12 @@
 <!-- インポート / エクスポートモーダル -->
 <div class="overlay" id="ieModal" role="dialog" aria-modal="true">
   <div class="modal">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
-      <h2>📦 インポート / エクスポート</h2>
-      <button type="button" class="xbtn" data-close-modal="ieModal" aria-label="閉じる">✕</button>
+      <h2>インポート / エクスポート</h2>
+      <button type="button" class="xbtn" data-close-modal="ieModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">対象データ</div>
     <div>
@@ -420,15 +517,15 @@
       <label class="chk-item"><input type="checkbox" id="chkSettings" checked> 並び順・設定</label>
     </div>
     <div class="frow" style="margin:14px 0">
-      <button type="button" class="btn btn-success" id="doExportBtn">📤 エクスポート</button>
-      <button type="button" class="btn btn-warning" id="showImportBtn">📥 インポート</button>
+      <button type="button" class="btn btn-success" id="doExportBtn">エクスポート</button>
+      <button type="button" class="btn btn-warning" id="showImportBtn">インポート</button>
     </div>
     <div id="exportSection" style="display:none">
       <label for="exportBox" style="font-weight:600;font-size:12px;display:block;margin-bottom:4px">エクスポートデータ</label>
       <textarea class="expbox" id="exportBox" readonly></textarea>
       <div class="frow" style="margin-top:8px">
-        <button type="button" class="btn btn-primary btn-sm" id="copyExportBtn">📋 コピー</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="downloadExportBtn">💾 JSON保存</button>
+        <button type="button" class="btn btn-primary btn-sm" id="copyExportBtn">コピー</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="downloadExportBtn">JSON保存</button>
       </div>
     </div>
     <div id="importSection" style="display:none">
@@ -449,9 +546,12 @@
 <!-- リマインダー通知設定モーダル -->
 <div class="overlay" id="notifModal" role="dialog" aria-modal="true">
   <div class="modal modal-sm">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
-      <h2>🔔 リマインダー通知</h2>
-      <button type="button" class="xbtn" data-close-modal="notifModal" aria-label="閉じる">✕</button>
+      <h2>リマインダー通知</h2>
+      <button type="button" class="xbtn" data-close-modal="notifModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div class="setting-row">
       <div>
@@ -477,7 +577,7 @@
       </select>
     </div>
     <div style="margin-top:14px">
-      <button type="button" class="btn btn-ghost btn-block" id="testNotifBtn">🔔 テスト通知を送信</button>
+      <button type="button" class="btn btn-ghost btn-block" id="testNotifBtn">テスト通知を送信</button>
     </div>
   </div>
 </div>
@@ -485,9 +585,12 @@
 <!-- マスタ削除・タスク移行モーダル -->
 <div class="overlay" id="masterDeleteModal" role="dialog" aria-modal="true" aria-labelledby="masterDeleteTitle">
   <div class="modal modal-sm">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="mhead">
       <h2 id="masterDeleteTitle">マスタを削除</h2>
-      <button type="button" class="xbtn" data-close-modal="masterDeleteModal" aria-label="閉じる">✕</button>
+      <button type="button" class="xbtn" data-close-modal="masterDeleteModal" aria-label="閉じる">
+        <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <p class="confirm-msg" id="masterDeleteMsg"></p>
     <div class="form-group">
@@ -502,7 +605,7 @@
 </div>
 
 <!-- カスタム確認モーダル -->
-<div class="overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+<div class="overlay overlay-center" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal modal-sm">
     <div class="mhead">
       <h2 id="confirmTitle">確認</h2>
@@ -516,7 +619,9 @@
 </div>
 
 <!-- フローティング新規追加ボタン (FAB) -->
-<button type="button" class="fab-btn" id="fabAddBtn" title="新規タスク追加 (N)" aria-label="新規タスク追加" style="display:none">＋</button>
+<button type="button" class="fab-btn" id="fabAddBtn" title="新規タスク追加 (N)" aria-label="新規タスク追加" style="display:none">
+  <svg class="svg-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
 
 <!-- トースト通知コンテナ -->
 <div class="toast-container" id="toastContainer" aria-live="polite"></div>

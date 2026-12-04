@@ -6,7 +6,7 @@ export const state = {
   tasks: [],
   doneTasks: [],
   masters: [],
-  settings: { sortKey: 'deadline', manualOrder: [], templates: [] },
+  settings: { sortKey: 'deadline', viewMode: 'card', manualOrder: [], templates: [] },
   currentTab: 'task',
   quickFilter: '', // '' | 'overdue' | 'today' | 'soon' | 'upcoming'
   editingId: null,
@@ -20,6 +20,8 @@ export const state = {
   // 折りたたみ状態
   upcomingExpanded: false,
   statsExpanded: false,
+  collapsedGroups: new Set(),
+  subtaskExpandState: new Map(), // taskId -> boolean
   // タスクモーダル内の一時サブタスクリスト
   modalSubtasks: [],
 };

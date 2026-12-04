@@ -2,6 +2,8 @@
 // UI ユーティリティ（トースト・確認モーダル・テーマ・ドラッグ並べ替え）
 // ================================================================
 
+import { svgIcon } from './icons.js';
+
 const THEME_KEY = 'gtm_theme_v1';
 
 // ----------------------------------------------------------------
@@ -26,18 +28,15 @@ export function applyTheme(mode) {
     metaTheme.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#2563eb');
   }
 
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) {
-    if (mode === 'auto') {
-      btn.textContent = '🌗';
-      btn.title = 'テーマ: 自動（クリックで切替）';
-    } else if (mode === 'dark') {
-      btn.textContent = '🌙';
-      btn.title = 'テーマ: ダーク（クリックで切替）';
-    } else {
-      btn.textContent = '☀️';
-      btn.title = 'テーマ: ライト（クリックで切替）';
-    }
+  const iconEl = document.getElementById('themeMenuIcon');
+  const labelEl = document.getElementById('themeMenuLabel');
+  if (iconEl) {
+    const iconName = mode === 'dark' ? 'moon' : mode === 'light' ? 'sun' : 'contrast';
+    iconEl.innerHTML = svgIcon(iconName, 16);
+  }
+  if (labelEl) {
+    const labels = { auto: '自動', light: 'ライト', dark: 'ダーク' };
+    labelEl.textContent = labels[mode] || '自動';
   }
 }
 
@@ -285,26 +284,38 @@ export function attachTaskDragAndDrop(container, onReorder) {
 }
 
 // ----------------------------------------------------------------
-// タスクカードのタッチスワイプ操作（右スワイプ=完了 / 左スワイプ=編集）
+// タスクカードのタッチスワイプ操作（右スワイプ=完了 / 左スワイプ=編集＋背面フィードバック）
 // ----------------------------------------------------------------
 export function attachTaskSwipeActions(container, { onSwipeRight, onSwipeLeft } = {}) {
   const THRESHOLD = 84;
-  const MAX_OFFSET = 110;
+  const MAX_OFFSET = 112;
   const cards = container.querySelectorAll('.tcard[data-task-id]:not(.done)');
 
   cards.forEach((card) => {
+    const wrap = card.closest('.tcard-swipe-wrap');
+    const bgRight = wrap ? wrap.querySelector('.swipe-bg-complete') : null;
+    const bgLeft = wrap ? wrap.querySelector('.swipe-bg-edit') : null;
+
     let startX = 0;
     let startY = 0;
     let dx = 0;
     let tracking = false;
     let lockedHorizontal = false;
 
+    const resetVisual = () => {
+      card.style.transform = '';
+      card.classList.remove('swiping', 'swipe-right-ready', 'swipe-left-ready');
+      if (wrap) wrap.classList.remove('is-swiping-right', 'is-swiping-left', 'swipe-ready');
+      if (bgRight) bgRight.style.opacity = '';
+      if (bgLeft) bgLeft.style.opacity = '';
+    };
+
     card.addEventListener(
       'touchstart',
       (e) => {
         if (e.touches.length !== 1) return;
         const target = e.target;
-        if (target.closest('button, input, label, .drag-handle, .subtask-item')) return;
+        if (target.closest('button, input, label, .drag-handle, .subtask-item, .card-menu-dropdown')) return;
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         dx = 0;
@@ -338,8 +349,19 @@ export function attachTaskSwipeActions(container, { onSwipeRight, onSwipeLeft } 
 
         dx = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, diffX));
         card.style.transform = `translateX(${dx}px)`;
+        const ratio = Math.min(1, Math.abs(dx) / THRESHOLD);
+        const ready = Math.abs(dx) >= THRESHOLD;
+
         card.classList.toggle('swipe-right-ready', dx >= THRESHOLD);
         card.classList.toggle('swipe-left-ready', dx <= -THRESHOLD);
+
+        if (wrap) {
+          wrap.classList.toggle('is-swiping-right', dx > 4);
+          wrap.classList.toggle('is-swiping-left', dx < -4);
+          wrap.classList.toggle('swipe-ready', ready);
+        }
+        if (bgRight) bgRight.style.opacity = dx > 0 ? String(0.25 + ratio * 0.75) : '0';
+        if (bgLeft) bgLeft.style.opacity = dx < 0 ? String(0.25 + ratio * 0.75) : '0';
       },
       { passive: true }
     );
@@ -349,8 +371,7 @@ export function attachTaskSwipeActions(container, { onSwipeRight, onSwipeLeft } 
       tracking = false;
       const finalDx = dx;
       dx = 0;
-      card.style.transform = '';
-      card.classList.remove('swiping', 'swipe-right-ready', 'swipe-left-ready');
+      resetVisual();
 
       if (!lockedHorizontal) return;
       lockedHorizontal = false;

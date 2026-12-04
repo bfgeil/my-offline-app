@@ -17,6 +17,8 @@ import {
   getMasterForTask,
   calcCompletionStats,
   validateImportData,
+  getRepeatOccurrencesInMonth,
+  getNextResetCountdown,
 } from '../js/utils.js';
 
 test('nextWeekday: calculates next target day of week after base', () => {
@@ -198,4 +200,45 @@ test('calcOffsetFromDeadline: converts date and optional time to days and hours'
     hours: 0,
   });
 });
+
+test('getRepeatOccurrencesInMonth: lists future repeat dates within target month', () => {
+  const now = new Date(2026, 11, 3, 10, 0, 0); // 2026-12-03 (Thu)
+  const weekly = {
+    dlType: 'weekday',
+    dlWeekday: 1, // Monday: current deadline is 2026-12-07
+  };
+  // Future occurrences in Dec 2026 after 12-07 -> 14, 21, 28
+  assert.deepEqual(getRepeatOccurrencesInMonth(weekly, 2026, 11, now), [
+    '2026-12-14',
+    '2026-12-21',
+    '2026-12-28',
+  ]);
+
+  // Next month (Jan 2027) -> 4, 11, 18, 25
+  assert.deepEqual(getRepeatOccurrencesInMonth(weekly, 2027, 0, now), [
+    '2027-01-04',
+    '2027-01-11',
+    '2027-01-18',
+    '2027-01-25',
+  ]);
+});
+
+test('getNextResetCountdown: calculates remaining time until next reset time', () => {
+  const now = new Date(2026, 11, 3, 2, 15, 0); // 02:15
+  const r1 = getNextResetCountdown('04:00', now);
+  assert.equal(r1.hours, 1);
+  assert.equal(r1.mins, 45);
+  assert.equal(r1.text, 'あと1時間45分');
+  assert.equal(r1.shortText, '1h45m');
+  assert.equal(r1.isUrgent, true);
+
+  // After reset time -> next day's reset
+  const nowAfternoon = new Date(2026, 11, 3, 16, 0, 0); // 16:00
+  const r2 = getNextResetCountdown('04:00', nowAfternoon);
+  assert.equal(r2.hours, 12);
+  assert.equal(r2.mins, 0);
+  assert.equal(r2.text, 'あと12時間');
+  assert.equal(r2.isUrgent, false);
+});
+
 

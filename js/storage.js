@@ -39,11 +39,12 @@ let callbacks = {
 };
 
 function defaultSettings() {
-  return { sortKey: 'deadline', manualOrder: [], templates: [] };
+  return { sortKey: 'deadline', viewMode: 'card', manualOrder: [], templates: [] };
 }
 
 function normalizeSettings(raw) {
   const s = raw && typeof raw === 'object' ? { ...defaultSettings(), ...raw } : defaultSettings();
+  if (!['card', 'compact'].includes(s.viewMode)) s.viewMode = 'card';
   if (!Array.isArray(s.manualOrder)) s.manualOrder = [];
   if (!Array.isArray(s.templates)) s.templates = [];
   return s;
@@ -69,6 +70,8 @@ async function ensureFirebaseLoaded() {
         database: dbMod.getDatabase(app),
         GoogleAuthProvider: authMod.GoogleAuthProvider,
         signInWithPopup: authMod.signInWithPopup,
+        signInWithRedirect: authMod.signInWithRedirect,
+        getRedirectResult: authMod.getRedirectResult,
         fbSignOut: authMod.signOut,
         onAuthStateChanged: authMod.onAuthStateChanged,
         ref: dbMod.ref,
@@ -170,6 +173,15 @@ async function bindFirebaseAuthIfReady() {
   const loaded = await ensureFirebaseLoaded();
   if (!loaded) return false;
   authListenerBound = true;
+
+  // リダイレクト認証の結果を静かに回収
+  if (loaded.getRedirectResult) {
+    loaded.getRedirectResult(loaded.auth).catch((err) => {
+      if (err && err.code !== 'auth/popup-closed-by-user') {
+        console.warn('Redirect sign-in check:', err);
+      }
+    });
+  }
 
   loaded.onAuthStateChanged(loaded.auth, (user) => {
     if (user) {
@@ -275,7 +287,36 @@ export async function signInWithGoogle() {
   }
   await bindFirebaseAuthIfReady();
   const provider = new loaded.GoogleAuthProvider();
-  return loaded.signInWithPopup(loaded.auth, provider);
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  // スタンドアロンPWA環境ではポップアップがCOOP/OS制約で不安定なためリダイレクトを使用
+  const isStandalone =
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true;
+
+  if (isStandalone && loaded.signInWithRedirect) {
+    return loaded.signInWithRedirect(loaded.auth, provider);
+  }
+
+  try {
+    return await loaded.signInWithPopup(loaded.auth, provider);
+  } catch (err) {
+    const code = err && err.code ? err.code : '';
+    // ユーザーキャンセルはエラー扱いしない
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return null;
+    }
+    // ポップアップブロック・COOP制約時はリダイレクトへ自動フォールバック
+    if (
+      loaded.signInWithRedirect &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/internal-error')
+    ) {
+      return loaded.signInWithRedirect(loaded.auth, provider);
+    }
+    throw err;
+  }
 }
 
 export async function signOutUser() {

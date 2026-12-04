@@ -21,6 +21,8 @@ import {
   showConfirm,
 } from './ui.js';
 
+import { svgIcon } from './icons.js';
+
 import {
   isNotificationSupported,
   getNotificationPermission,
@@ -49,6 +51,10 @@ import {
   checkAutoDelAndReset,
   renderTasks,
   renderDone,
+  toggleViewMode,
+  updateViewModeButton,
+  toggleTaskGroup,
+  toggleSubtaskPanel,
   setModalDlMode,
   setModalRepeatType,
   syncOnceFromDate,
@@ -61,6 +67,8 @@ import {
   completeTask,
   uncomplete,
   deleteDone,
+  purgeOldDoneTasks,
+  clearVisibleDoneTasks,
   moveTask,
   skipRepeatTask,
   duplicateTask,
@@ -94,9 +102,74 @@ import {
 
 import { doExport, downloadExportFile, copyExport, doImport } from './importExport.js';
 
+// Null安全なイベントバインドヘルパー
+function on(id, event, handler) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(event, handler);
+}
+
+// ================================================================
+// ドロップダウンメニュー制御（設定メニュー・カードメニュー）
+// ================================================================
+function closeSettingsMenu() {
+  const menu = document.getElementById('settingsMenu');
+  const btn = document.getElementById('settingsMenuBtn');
+  if (menu) menu.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleSettingsMenu() {
+  const menu = document.getElementById('settingsMenu');
+  const btn = document.getElementById('settingsMenuBtn');
+  if (!menu) return;
+  const open = !menu.classList.contains('open');
+  closeAllCardMenus();
+  menu.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+
+function closeAllCardMenus() {
+  document.querySelectorAll('.card-menu-dropdown.open').forEach((el) => {
+    el.classList.remove('open');
+    const wrap = el.closest('.card-menu-wrap');
+    const btn = wrap && wrap.querySelector('.card-more-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const card = el.closest('.tcard');
+    if (card) card.classList.remove('menu-open');
+  });
+}
+
 // ================================================================
 // 同期ステータス・認証UI
 // ================================================================
+let pendingShortcutHandled = false;
+
+function handleUrlShortcutIfReady() {
+  if (pendingShortcutHandled) return;
+  const appRoot = document.getElementById('appRoot');
+  if (!appRoot || appRoot.style.display === 'none') return;
+
+  const params = new URLSearchParams(window.location.search);
+  const action = params.get('action');
+  const tab = params.get('tab');
+  if (!action && !tab) {
+    pendingShortcutHandled = true;
+    return;
+  }
+
+  pendingShortcutHandled = true;
+  if (tab && ['task', 'cal', 'done'].includes(tab)) {
+    switchTab(tab);
+  }
+  if (action === 'new') {
+    openTaskModal(null);
+  }
+  if (window.history && window.history.replaceState) {
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, '', cleanUrl);
+  }
+}
+
 function setSyncStatus(syncState) {
   const el = document.getElementById('syncStatus');
   if (!el) return;
@@ -115,24 +188,33 @@ function updateAuthUI({ user, localMode }) {
   const loginPage = document.getElementById('loginPage');
   const appRoot = document.getElementById('appRoot');
   const tabsWrap = document.getElementById('tabsWrap');
-  const authBtn = document.getElementById('authActionBtn');
   const fabBtn = document.getElementById('fabAddBtn');
+  const authIcon = document.getElementById('authMenuIcon');
+  const authLabel = document.getElementById('authMenuLabel');
+  const authBtn = document.getElementById('authActionBtn');
 
   const active = Boolean(user || localMode);
-  loginPage.style.display = active ? 'none' : 'flex';
-  appRoot.style.display = active ? 'block' : 'none';
-  tabsWrap.style.display = active ? 'block' : 'none';
-  if (fabBtn) fabBtn.style.display = active ? 'inline-flex' : 'none';
+  if (loginPage) loginPage.style.display = active ? 'none' : 'flex';
+  if (appRoot) appRoot.style.display = active ? 'block' : 'none';
+  if (tabsWrap) tabsWrap.style.display = active ? 'block' : 'none';
+  if (fabBtn) fabBtn.style.display = active && state.currentTab !== 'done' ? 'inline-flex' : 'none';
 
   if (user) {
-    authBtn.textContent = '🚪';
-    authBtn.title = `ログアウト（${user.email || user.displayName || 'Google'}）`;
+    if (authIcon) authIcon.innerHTML = svgIcon('logOut', 16);
+    if (authLabel) authLabel.textContent = 'ログアウト';
+    if (authBtn) authBtn.title = `ログアウト（${user.email || user.displayName || 'Google'}）`;
   } else if (localMode) {
-    authBtn.textContent = '☁️';
-    authBtn.title = 'Googleでログインしてクラウド同期';
+    if (authIcon) authIcon.innerHTML = svgIcon('cloud', 16);
+    if (authLabel) authLabel.textContent = 'Googleで同期ログイン';
+    if (authBtn) authBtn.title = 'Googleでログインしてクラウド同期';
   } else {
-    authBtn.textContent = '🔑';
-    authBtn.title = 'ログイン';
+    if (authIcon) authIcon.innerHTML = svgIcon('logIn', 16);
+    if (authLabel) authLabel.textContent = 'Googleでログイン';
+    if (authBtn) authBtn.title = 'ログイン';
+  }
+
+  if (active) {
+    handleUrlShortcutIfReady();
   }
 }
 
@@ -144,6 +226,11 @@ function updateNotifIndicator() {
   const active = cfg.enabled && getNotificationPermission() === 'granted';
   const dot = document.getElementById('notifActiveDot');
   if (dot) dot.style.display = active ? 'block' : 'none';
+  const label = document.getElementById('notifMenuLabel');
+  if (label) {
+    label.textContent = active ? 'ON' : 'OFF';
+    label.classList.toggle('is-on', active);
+  }
 }
 
 function openNotifModal() {
@@ -153,8 +240,8 @@ function openNotifModal() {
   const leadSel = document.getElementById('notifLeadHours');
   const statusEl = document.getElementById('notifPermStatus');
 
-  toggle.checked = cfg.enabled && perm === 'granted';
-  leadSel.value = String(cfg.leadHours || 3);
+  if (toggle) toggle.checked = cfg.enabled && perm === 'granted';
+  if (leadSel) leadSel.value = String(cfg.leadHours || 3);
 
   const permLabels = {
     granted: '許可済み（通知を受け取れます）',
@@ -162,7 +249,7 @@ function openNotifModal() {
     default: '未設定（ONにすると許可ダイアログが表示されます）',
     unsupported: 'このブラウザは通知APIに対応していません',
   };
-  statusEl.textContent = permLabels[perm] || '';
+  if (statusEl) statusEl.textContent = permLabels[perm] || '';
   openModal('notifModal');
 }
 
@@ -171,15 +258,20 @@ function openNotifModal() {
 // ================================================================
 function switchTab(tab) {
   state.currentTab = tab;
+  closeSettingsMenu();
+  closeAllCardMenus();
   document.querySelectorAll('.tab').forEach((el) => {
-    el.classList.toggle('active', el.dataset.tab === tab);
+    const active = el.dataset.tab === tab;
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-selected', String(active));
   });
-  document.getElementById('page-task').classList.toggle('show', tab === 'task');
-  document.getElementById('page-cal').classList.toggle('show', tab === 'cal');
-  document.getElementById('page-done').classList.toggle('show', tab === 'done');
+  document.getElementById('page-task')?.classList.toggle('show', tab === 'task');
+  document.getElementById('page-cal')?.classList.toggle('show', tab === 'cal');
+  document.getElementById('page-done')?.classList.toggle('show', tab === 'done');
 
   const fabBtn = document.getElementById('fabAddBtn');
-  if (fabBtn && document.getElementById('appRoot').style.display !== 'none') {
+  const appRoot = document.getElementById('appRoot');
+  if (fabBtn && appRoot && appRoot.style.display !== 'none') {
     fabBtn.style.display = tab === 'done' ? 'none' : 'inline-flex';
   }
 
@@ -188,7 +280,9 @@ function switchTab(tab) {
 }
 
 function renderAll() {
-  document.getElementById('fSort').value = state.settings.sortKey || 'deadline';
+  const sortEl = document.getElementById('fSort');
+  if (sortEl) sortEl.value = state.settings.sortKey || 'deadline';
+  updateViewModeButton();
   rebuildTitleFilter();
   renderTasks();
   if (state.currentTab === 'done') renderDone();
@@ -248,9 +342,15 @@ function registerServiceWorker() {
 // ================================================================
 function bindKeyboardShortcuts() {
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeSettingsMenu();
+      closeAllCardMenus();
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // アプリ未表示 or モーダル展開中は無効
-    if (document.getElementById('appRoot').style.display === 'none') return;
+    const appRoot = document.getElementById('appRoot');
+    if (!appRoot || appRoot.style.display === 'none') return;
     if (document.querySelector('.overlay.show')) return;
 
     const tag = (e.target && e.target.tagName) || '';
@@ -284,20 +384,50 @@ function bindKeyboardShortcuts() {
 // イベントバインディング＆起動
 // ================================================================
 function bindEvents() {
-  // Header actions
-  document.getElementById('themeToggleBtn').addEventListener('click', cycleTheme);
-  document.getElementById('notifBtn').addEventListener('click', openNotifModal);
-  document.getElementById('masterBtn').addEventListener('click', () => {
+  // 外側クリックでドロップダウンを閉じる
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#settingsMenuWrap')) {
+      closeSettingsMenu();
+    }
+    if (!e.target.closest('.card-menu-wrap')) {
+      closeAllCardMenus();
+    }
+  });
+
+  // Header actions & Settings dropdown
+  on('settingsMenuBtn', 'click', (e) => {
+    e.stopPropagation();
+    toggleSettingsMenu();
+  });
+
+  on('themeToggleBtn', 'click', () => {
+    cycleTheme();
+  });
+
+  on('notifBtn', 'click', () => {
+    closeSettingsMenu();
+    openNotifModal();
+  });
+
+  on('masterBtn', 'click', () => {
+    closeSettingsMenu();
     renderMasterList();
     openModal('masterModal');
   });
-  document.getElementById('ieBtn').addEventListener('click', () => {
-    document.getElementById('exportSection').style.display = 'none';
-    document.getElementById('importSection').style.display = 'none';
-    document.getElementById('importBox').value = '';
+
+  on('ieBtn', 'click', () => {
+    closeSettingsMenu();
+    const expSec = document.getElementById('exportSection');
+    const impSec = document.getElementById('importSection');
+    const impBox = document.getElementById('importBox');
+    if (expSec) expSec.style.display = 'none';
+    if (impSec) impSec.style.display = 'none';
+    if (impBox) impBox.value = '';
     openModal('ieModal');
   });
-  document.getElementById('authActionBtn').addEventListener('click', async () => {
+
+  on('authActionBtn', 'click', async () => {
+    closeSettingsMenu();
     if (getCurrentUser()) {
       const ok = await showConfirm({
         title: 'ログアウト',
@@ -310,8 +440,8 @@ function bindEvents() {
       }
     } else if (isInLocalMode()) {
       try {
-        await signInWithGoogle();
-        showToast('Googleアカウントでログインしました', { type: 'success' });
+        const res = await signInWithGoogle();
+        if (res) showToast('Googleアカウントでログインしました', { type: 'success' });
       } catch (e) {
         showToast(`ログインに失敗しました: ${e.message}`, { type: 'danger' });
       }
@@ -325,14 +455,14 @@ function bindEvents() {
   });
 
   // Login screen
-  document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+  on('googleSignInBtn', 'click', async () => {
     try {
       await signInWithGoogle();
     } catch (e) {
       showToast(`ログインに失敗しました: ${e.message}`, { type: 'danger' });
     }
   });
-  document.getElementById('localModeBtn').addEventListener('click', () => {
+  on('localModeBtn', 'click', () => {
     enterLocalMode();
     showToast('オフライン（ローカル保存）モードで開始しました', { type: 'success' });
   });
@@ -350,47 +480,68 @@ function bindEvents() {
       renderTasks();
     });
   });
-  document.getElementById('streakBadge').addEventListener('click', toggleStatsPanel);
+  on('streakBadge', 'click', toggleStatsPanel);
 
   // Task add, FAB & bulk actions
-  document.getElementById('addTaskBtn').addEventListener('click', () => openTaskModal(null));
-  document.getElementById('fabAddBtn').addEventListener('click', () => {
+  on('addTaskBtn', 'click', () => openTaskModal(null));
+  on('fabAddBtn', 'click', () => {
     openTaskModal(null, state.currentTab === 'cal' ? state.selectedCalDate : null);
   });
-  document.getElementById('completeTodayBtn').addEventListener('click', completeTodayTasks);
-  document.getElementById('bulkToggleBtn').addEventListener('click', toggleBulkMode);
-  document.getElementById('bulkSelectAllBtn').addEventListener('click', toggleSelectAllVisible);
-  document.getElementById('bulkCompleteBtn').addEventListener('click', bulkCompleteSelected);
-  document.getElementById('bulkDeleteBtn').addEventListener('click', bulkDeleteSelected);
+  on('completeTodayBtn', 'click', completeTodayTasks);
+  on('bulkToggleBtn', 'click', toggleBulkMode);
+  on('bulkSelectAllBtn', 'click', toggleSelectAllVisible);
+  on('bulkCompleteBtn', 'click', bulkCompleteSelected);
+  on('bulkDeleteBtn', 'click', bulkDeleteSelected);
 
-  // Task filters
-  document.getElementById('fText').addEventListener('input', renderTasks);
-  document.getElementById('fTextClear').addEventListener('click', () => {
-    document.getElementById('fText').value = '';
+  // Task filters & view mode & title quick chips
+  on('fText', 'input', renderTasks);
+  on('fTextClear', 'click', () => {
+    const el = document.getElementById('fText');
+    if (el) el.value = '';
     renderTasks();
   });
-  document.getElementById('fTitle').addEventListener('change', renderTasks);
-  document.getElementById('fRepeat').addEventListener('change', renderTasks);
-  document.getElementById('fSort').addEventListener('change', () => {
-    state.settings.sortKey = document.getElementById('fSort').value;
+  on('fTitle', 'change', renderTasks);
+  on('fRepeat', 'change', renderTasks);
+  on('fSort', 'change', () => {
+    const el = document.getElementById('fSort');
+    if (el) state.settings.sortKey = el.value;
     scheduleSave();
     renderTasks();
   });
-  document.getElementById('filterResetBtn').addEventListener('click', () => {
-    document.getElementById('fText').value = '';
-    document.getElementById('fTitle').value = '';
-    document.getElementById('fRepeat').value = '';
+  on('viewModeToggleBtn', 'click', toggleViewMode);
+  on('filterResetBtn', 'click', () => {
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    };
+    setVal('fText', '');
+    setVal('fTitle', '');
+    setVal('fRepeat', '');
     state.quickFilter = '';
     renderTasks();
   });
+  on('titleChips', 'click', (e) => {
+    const chip = e.target.closest('[data-title-chip]');
+    if (!chip) return;
+    const titleVal = chip.dataset.titleChip;
+    const fTitle = document.getElementById('fTitle');
+    if (fTitle) {
+      fTitle.value = fTitle.value === titleVal && titleVal !== '' ? '' : titleVal;
+    }
+    renderTasks();
+  });
 
-  // Done filters
-  document.getElementById('fDoneText').addEventListener('input', renderDone);
-  document.getElementById('fDoneTextClear').addEventListener('click', () => {
-    document.getElementById('fDoneText').value = '';
+  // Done filters & maintenance
+  on('fDoneText', 'input', renderDone);
+  on('fDoneTextClear', 'click', () => {
+    const el = document.getElementById('fDoneText');
+    if (el) el.value = '';
     renderDone();
   });
-  document.getElementById('fDoneSort').addEventListener('change', renderDone);
+  on('fDoneTitle', 'change', renderDone);
+  on('fDoneSort', 'change', renderDone);
+  on('purgeOldDoneBtn', 'click', () => purgeOldDoneTasks(7));
+  on('clearVisibleDoneBtn', 'click', clearVisibleDoneTasks);
 
   // Delegated card actions (Task list, Done list, Calendar detail)
   const handleCardClick = (e) => {
@@ -398,6 +549,24 @@ function bindEvents() {
     if (!btn) return;
     const action = btn.dataset.action;
     const id = btn.dataset.id;
+
+    if (action === 'toggle-card-menu') {
+      e.stopPropagation();
+      const wrap = btn.closest('.card-menu-wrap');
+      const dropdown = wrap && wrap.querySelector('.card-menu-dropdown');
+      const card = btn.closest('.tcard');
+      const wasOpen = dropdown && dropdown.classList.contains('open');
+      closeAllCardMenus();
+      closeSettingsMenu();
+      if (dropdown && !wasOpen) {
+        dropdown.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+        if (card) card.classList.add('menu-open');
+      }
+      return;
+    }
+
+    closeAllCardMenus();
     if (action === 'complete') completeTask(id);
     else if (action === 'skip') skipRepeatTask(id);
     else if (action === 'edit') openTaskModal(id);
@@ -410,6 +579,10 @@ function bindEvents() {
     else if (action === 'toggle-upcoming') {
       state.upcomingExpanded = !state.upcomingExpanded;
       renderTasks();
+    } else if (action === 'toggle-group') {
+      toggleTaskGroup(btn.dataset.groupName);
+    } else if (action === 'toggle-subtasks-panel') {
+      toggleSubtaskPanel(id);
     }
   };
 
@@ -426,32 +599,35 @@ function bindEvents() {
 
   ['taskList', 'doneList', 'calDetailBody'].forEach((containerId) => {
     const el = document.getElementById(containerId);
+    if (!el) return;
     el.addEventListener('click', handleCardClick);
     el.addEventListener('change', handleCardChange);
   });
 
   // Calendar navigation & cell selection
-  document.getElementById('calPrevBtn').addEventListener('click', () => {
+  on('calPrevBtn', 'click', () => {
     state.calMonth--;
     if (state.calMonth < 0) {
       state.calMonth = 11;
       state.calYear--;
     }
     state.selectedCalDate = null;
-    document.getElementById('calDetail').style.display = 'none';
+    const det = document.getElementById('calDetail');
+    if (det) det.style.display = 'none';
     renderCalendar();
   });
-  document.getElementById('calNextBtn').addEventListener('click', () => {
+  on('calNextBtn', 'click', () => {
     state.calMonth++;
     if (state.calMonth > 11) {
       state.calMonth = 0;
       state.calYear++;
     }
     state.selectedCalDate = null;
-    document.getElementById('calDetail').style.display = 'none';
+    const det = document.getElementById('calDetail');
+    if (det) det.style.display = 'none';
     renderCalendar();
   });
-  document.getElementById('calTodayBtn').addEventListener('click', () => {
+  on('calTodayBtn', 'click', () => {
     const now = new Date();
     state.calYear = now.getFullYear();
     state.calMonth = now.getMonth();
@@ -459,7 +635,7 @@ function bindEvents() {
     renderCalendar();
     renderCalDayDetail(state.selectedCalDate, true);
   });
-  document.getElementById('calGrid').addEventListener('click', (e) => {
+  on('calGrid', 'click', (e) => {
     const cell = e.target.closest('.cal-cell[data-cal-date]');
     if (!cell) return;
     const ds = cell.dataset.calDate;
@@ -468,52 +644,52 @@ function bindEvents() {
     cell.classList.add('selected');
     renderCalDayDetail(ds, true);
   });
-  document.getElementById('calAddTaskBtn').addEventListener('click', () => {
+  on('calAddTaskBtn', 'click', () => {
     openTaskModal(null, state.selectedCalDate || todayStr());
   });
 
   // Task Modal (deadline mode, repeat type, dual sync, optional chips, subtasks, templates)
-  document.getElementById('dlModeSeg').addEventListener('click', (e) => {
+  on('dlModeSeg', 'click', (e) => {
     const btn = e.target.closest('[data-dl-mode]');
     if (btn) setModalDlMode(btn.dataset.dlMode);
   });
-  document.getElementById('repeatTypePills').addEventListener('click', (e) => {
+  on('repeatTypePills', 'click', (e) => {
     const btn = e.target.closest('[data-repeat-type]');
     if (btn) setModalRepeatType(btn.dataset.repeatType);
   });
-  document.getElementById('dl_date').addEventListener('input', syncOnceFromDate);
-  document.getElementById('dl_time').addEventListener('input', syncOnceFromDate);
-  document.getElementById('dl_days').addEventListener('input', syncOnceFromOffset);
-  document.getElementById('dl_hours').addEventListener('input', syncOnceFromOffset);
-  document.getElementById('optChips').addEventListener('click', (e) => {
+  on('dl_date', 'input', syncOnceFromDate);
+  on('dl_time', 'input', syncOnceFromDate);
+  on('dl_days', 'input', syncOnceFromOffset);
+  on('dl_hours', 'input', syncOnceFromOffset);
+  on('optChips', 'click', (e) => {
     const btn = e.target.closest('[data-opt-toggle]');
     if (btn) toggleOptionalPanel(btn.dataset.optToggle);
   });
-  document.getElementById('inMemo').addEventListener('input', updateOptionalChipStates);
-  document.getElementById('inStartDate').addEventListener('input', updateOptionalChipStates);
-  document.getElementById('inStartTime').addEventListener('input', updateOptionalChipStates);
-  document.getElementById('saveTaskBtn').addEventListener('click', saveTask);
-  document.getElementById('addSubtaskBtn').addEventListener('click', addModalSubtask);
-  document.getElementById('inNewSubtask').addEventListener('keydown', (e) => {
+  on('inMemo', 'input', updateOptionalChipStates);
+  on('inStartDate', 'input', updateOptionalChipStates);
+  on('inStartTime', 'input', updateOptionalChipStates);
+  on('saveTaskBtn', 'click', saveTask);
+  on('addSubtaskBtn', 'click', addModalSubtask);
+  on('inNewSubtask', 'keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       addModalSubtask();
     }
   });
-  document.getElementById('modalSubtaskList').addEventListener('click', (e) => {
+  on('modalSubtaskList', 'click', (e) => {
     const btn = e.target.closest('[data-remove-subtask]');
     if (!btn) return;
     removeModalSubtask(parseInt(btn.dataset.removeSubtask, 10));
   });
-  document.getElementById('templateSelect').addEventListener('change', (e) => {
+  on('templateSelect', 'change', (e) => {
     if (e.target.value) applyTemplate(e.target.value);
   });
-  document.getElementById('saveTemplateBtn').addEventListener('click', saveCurrentAsTemplate);
-  document.getElementById('deleteTemplateBtn').addEventListener('click', deleteSelectedTemplate);
+  on('saveTemplateBtn', 'click', saveCurrentAsTemplate);
+  on('deleteTemplateBtn', 'click', deleteSelectedTemplate);
 
   // Master Modal
-  document.getElementById('addMasterBtn').addEventListener('click', () => openMasterEditModal(null));
-  document.getElementById('masterListEl').addEventListener('click', (e) => {
+  on('addMasterBtn', 'click', () => openMasterEditModal(null));
+  on('masterListEl', 'click', (e) => {
     const upBtn = e.target.closest('[data-master-up]');
     if (upBtn) {
       moveMaster(parseInt(upBtn.dataset.masterUp, 10), -1);
@@ -539,46 +715,49 @@ function bindEvents() {
       deleteMaster(parseInt(delBtn.dataset.masterDel, 10));
     }
   });
-  document.getElementById('colorSwatches').addEventListener('click', (e) => {
+  on('colorSwatches', 'click', (e) => {
     const sw = e.target.closest('[data-swatch-color]');
     if (!sw) return;
     const c = sw.dataset.swatchColor;
-    document.getElementById('meColor').value = c;
+    const colorInput = document.getElementById('meColor');
+    if (colorInput) colorInput.value = c;
     document.querySelectorAll('.color-swatch').forEach((el) => el.classList.remove('selected'));
     sw.classList.add('selected');
   });
-  document.getElementById('emojiPicks').addEventListener('click', (e) => {
+  on('emojiPicks', 'click', (e) => {
     const btn = e.target.closest('[data-pick-icon]');
     if (!btn) return;
-    document.getElementById('meIcon').value = btn.dataset.pickIcon;
+    const iconInput = document.getElementById('meIcon');
+    if (iconInput) iconInput.value = btn.dataset.pickIcon;
   });
-  document.getElementById('saveMasterBtn').addEventListener('click', saveMaster);
-  document
-    .getElementById('confirmMasterDeleteBtn')
-    .addEventListener('click', confirmDeleteMasterWithMigration);
+  on('saveMasterBtn', 'click', saveMaster);
+  on('confirmMasterDeleteBtn', 'click', confirmDeleteMasterWithMigration);
 
   // Import/Export Modal
-  document.getElementById('doExportBtn').addEventListener('click', doExport);
-  document.getElementById('copyExportBtn').addEventListener('click', copyExport);
-  document.getElementById('downloadExportBtn').addEventListener('click', downloadExportFile);
-  document.getElementById('showImportBtn').addEventListener('click', () => {
-    document.getElementById('importSection').style.display = 'block';
-    document.getElementById('exportSection').style.display = 'none';
+  on('doExportBtn', 'click', doExport);
+  on('copyExportBtn', 'click', copyExport);
+  on('downloadExportBtn', 'click', downloadExportFile);
+  on('showImportBtn', 'click', () => {
+    const imp = document.getElementById('importSection');
+    const exp = document.getElementById('exportSection');
+    if (imp) imp.style.display = 'block';
+    if (exp) exp.style.display = 'none';
   });
-  document.getElementById('importFileInput').addEventListener('change', (e) => {
+  on('importFileInput', 'change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      document.getElementById('importBox').value = String(reader.result || '');
+      const box = document.getElementById('importBox');
+      if (box) box.value = String(reader.result || '');
       showToast(`「${file.name}」を読み込みました`, { duration: 2200 });
     };
     reader.readAsText(file);
   });
-  document.getElementById('doImportBtn').addEventListener('click', doImport);
+  on('doImportBtn', 'click', doImport);
 
   // Notification Modal
-  document.getElementById('notifEnabledToggle').addEventListener('change', async (e) => {
+  on('notifEnabledToggle', 'change', async (e) => {
     const wantEnable = e.target.checked;
     if (wantEnable) {
       if (!isNotificationSupported()) {
@@ -607,7 +786,7 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('notifLeadHours').addEventListener('change', (e) => {
+  on('notifLeadHours', 'change', (e) => {
     const cfg = getReminderSettings();
     cfg.leadHours = parseInt(e.target.value, 10) || 3;
     saveReminderSettings(cfg);
@@ -616,7 +795,7 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('testNotifBtn').addEventListener('click', async () => {
+  on('testNotifBtn', 'click', async () => {
     const sent = await sendTestNotification();
     if (sent) showToast('テスト通知を送信しました', { type: 'success', duration: 2200 });
     else showToast('通知の許可が必要です', { type: 'warning' });
@@ -636,6 +815,7 @@ initModalBackdrops();
 bindEvents();
 bindKeyboardShortcuts();
 updateNotifIndicator();
+updateViewModeButton();
 registerServiceWorker();
 
 initStorage({
@@ -647,7 +827,13 @@ initStorage({
     state.tasks = data.tasks;
     state.doneTasks = data.done;
     state.masters = data.masters;
-    state.settings = data.settings || { sortKey: 'deadline', manualOrder: [], templates: [] };
+    state.settings = data.settings || {
+      sortKey: 'deadline',
+      viewMode: 'card',
+      manualOrder: [],
+      templates: [],
+    };
+    if (!['card', 'compact'].includes(state.settings.viewMode)) state.settings.viewMode = 'card';
     if (!Array.isArray(state.settings.manualOrder)) state.settings.manualOrder = [];
     if (!Array.isArray(state.settings.templates)) state.settings.templates = [];
 
@@ -677,7 +863,7 @@ initStorage({
   },
 });
 
-// 1分毎に表示・自動削除・繰り返しリセット・リマインダー通知を更新
+// 1分毎に表示・リセットカウントダウン・自動削除・繰り返しリセット・リマインダー通知を更新
 setInterval(() => {
   const changed = checkAutoDelAndReset();
   if (changed) writeToFirebase();

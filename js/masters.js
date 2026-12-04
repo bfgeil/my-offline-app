@@ -11,6 +11,7 @@ import {
   getMasterIcon,
 } from './utils.js';
 import { openModal, closeModal, showToast, showConfirm } from './ui.js';
+import { svgIcon } from './icons.js';
 import { scheduleSave } from './storage.js';
 import { state, triggerRenderAll } from './state.js';
 
@@ -63,7 +64,9 @@ export function renderMasterList() {
       <div class="mitem-actions">
         <button type="button" class="btn btn-ghost btn-sm" data-master-archive="${i}" title="${
           archived ? '表示に戻す' : '非表示（アーカイブ）'
-        }">${archived ? '👁️' : '📦'}</button>
+        }" aria-label="${archived ? '表示に戻す' : '非表示（アーカイブ）'}">${
+          archived ? svgIcon('eye', 14) : svgIcon('archive', 14)
+        }</button>
         <button type="button" class="btn btn-soft-primary btn-sm" data-master-edit="${i}">編集</button>
         <button type="button" class="btn btn-soft-danger btn-sm" data-master-del="${i}">削除</button>
       </div>
@@ -283,23 +286,26 @@ export function confirmDeleteMasterWithMigration() {
 }
 
 export function rebuildTitleFilter() {
-  const sel = document.getElementById('fTitle');
-  if (!sel) return;
-  const cur = sel.value;
-  sel.innerHTML = '';
-  const b = document.createElement('option');
-  b.value = '';
-  b.textContent = '全タイトル';
-  sel.appendChild(b);
-
   const visibleMasters = state.masters.filter((m) => !m.archived);
-  visibleMasters.forEach((m) => {
-    const o = document.createElement('option');
-    o.value = m.name;
-    o.textContent = `${getMasterIcon(m)} ${m.name}`;
-    sel.appendChild(o);
+  ['fTitle', 'fDoneTitle'].forEach((id) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '';
+    const b = document.createElement('option');
+    b.value = '';
+    b.textContent = '全タイトル';
+    sel.appendChild(b);
+
+    const list = id === 'fDoneTitle' ? state.masters : visibleMasters;
+    list.forEach((m) => {
+      const o = document.createElement('option');
+      o.value = m.name;
+      o.textContent = `${getMasterIcon(m)} ${m.name}`;
+      sel.appendChild(o);
+    });
+    sel.value = list.some((m) => m.name === cur) ? cur : '';
   });
-  sel.value = visibleMasters.some((m) => m.name === cur) ? cur : '';
 }
 
 export function buildTitleSelect(sel, val) {
