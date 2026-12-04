@@ -166,16 +166,30 @@ test('calcDeadlineFromOffset: converts days and optional hours to date and time'
     deadlineTime: '',
   });
 
-  // Days + hours (same day)
+  // Days + hours (same day, rounded up from 21:30 -> 22:00)
   assert.deepEqual(calcDeadlineFromOffset(12, 5, now), {
     dlDate: '2026-12-15',
-    deadlineTime: '21:30',
+    deadlineTime: '22:00',
   });
 
-  // Days + hours crossing midnight
+  // Days + hours crossing midnight (rounded up from 02:30 -> 03:00)
   assert.deepEqual(calcDeadlineFromOffset(1, 10, now), {
     dlDate: '2026-12-05',
-    deadlineTime: '02:30',
+    deadlineTime: '03:00',
+  });
+
+  // Exact hour stays as-is (no extra hour added)
+  const exactNow = new Date(2026, 11, 3, 16, 0, 0);
+  assert.deepEqual(calcDeadlineFromOffset(0, 5, exactNow), {
+    dlDate: '2026-12-03',
+    deadlineTime: '21:00',
+  });
+
+  // Rounding up past 23:xx rolls over to 00:00 of the next day
+  const lateNow = new Date(2026, 11, 3, 23, 15, 0);
+  assert.deepEqual(calcDeadlineFromOffset(0, 0, lateNow), {
+    dlDate: '2026-12-04',
+    deadlineTime: '00:00',
   });
 });
 

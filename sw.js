@@ -1,4 +1,4 @@
-const CACHE = 'gtm-v5.0';
+const CACHE = 'gtm-v5.1';
 const FONT_CACHE = 'gtm-fonts-v1';
 const ASSETS = [
   './',

@@ -300,6 +300,9 @@ export function calcDeadlineFromOffset(days, hours, now = new Date()) {
   if (hasHours) {
     const hVal = Math.max(0, parseInt(hours, 10) || 0);
     const target = new Date(now.getTime() + (dVal * 24 + hVal) * 3600000);
+    if (target.getMinutes() > 0 || target.getSeconds() > 0 || target.getMilliseconds() > 0) {
+      target.setHours(target.getHours() + 1, 0, 0, 0);
+    }
     const hh = String(target.getHours()).padStart(2, '0');
     const mm = String(target.getMinutes()).padStart(2, '0');
     return { dlDate: toDateStr(target), deadlineTime: `${hh}:${mm}` };
@@ -403,8 +406,8 @@ export function dlLabel(t) {
   if (t.dlType === 'days') return `${t.dlDays}日後`;
   if (t.dlType === 'weekday') return `毎週${WD[t.dlWeekday]}曜日`;
   if (t.dlType === 'monthday') return t.dlMonthday === 0 ? '毎月末日' : `毎月${t.dlMonthday}日`;
-  if (t.dlType === 'interval') return `${t.dlInterval}日毎`;
-  if (t.dlType === 'weeks') return `${t.dlWeeks}週間毎`;
+  if (t.dlType === 'interval') return `${t.dlInterval}日ごと`;
+  if (t.dlType === 'weeks') return `${t.dlWeeks}週間ごと`;
   return '';
 }
 
