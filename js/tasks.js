@@ -18,6 +18,8 @@ import {
   getEffectiveDeadlineTime,
   getDeadlineTimestamp,
   isTaskUpcoming,
+  migrateDaysDeadline,
+  resolveEditDlType,
   isRepeat,
   calcNext,
   getDeadline,
@@ -629,7 +631,8 @@ export function renderDlInputs(presetDate = null) {
 
 function restoreDlInputs(t) {
   let el;
-  if (t.dlType === 'date' && (el = document.getElementById('dl_date'))) el.value = t.dlDate || '';
+  if ((t.dlType === 'date' || t.dlType === 'days') && (el = document.getElementById('dl_date')))
+    el.value = t.dlDate || '';
   if (t.dlType === 'days' && (el = document.getElementById('dl_days')))
     el.value = t.dlDays != null ? t.dlDays : 1;
   if (t.dlType === 'weekday' && (el = document.getElementById('dl_weekday')))
@@ -711,10 +714,13 @@ export function openTaskModal(taskId = null, presetDate = null) {
   renderDlInputs(presetDate);
 
   if (existing) {
+    if (existing.dlType === 'days' && !existing.dlDate) {
+      migrateDaysDeadline(existing);
+    }
     sel.value = existing.title;
     document.getElementById('inEvent').value = existing.event || '';
     document.getElementById('inMemo').value = existing.memo || '';
-    document.getElementById('inDlType').value = existing.dlType;
+    document.getElementById('inDlType').value = resolveEditDlType(existing);
     document.getElementById('inDeadlineTime').value = existing.deadlineTime || '';
     document.getElementById('inStartDate').value = existing.startDate || '';
     document.getElementById('inStartTime').value = existing.startTime || '';

@@ -9,6 +9,8 @@ import {
   getEffectiveDeadlineTime,
   getDeadlineTimestamp,
   isTaskUpcoming,
+  migrateDaysDeadline,
+  resolveEditDlType,
   ensureMasterIds,
   getMasterForTask,
   calcCompletionStats,
@@ -135,4 +137,18 @@ test('validateImportData: rejects invalid structures and sanitizes valid payload
   assert.equal(res.sanitized.masters[0].name, 'LegacyMaster');
   assert.equal(res.sanitized.settings.sortKey, 'deadline');
   assert.deepEqual(res.sanitized.settings.manualOrder, ['t1']);
+});
+
+test('resolveEditDlType: opens days task as date to prevent deadline reset on edit', () => {
+  assert.equal(resolveEditDlType({ dlType: 'days', dlDays: 30, dlDate: '2027-01-02' }), 'date');
+  assert.equal(resolveEditDlType({ dlType: 'days', dlDays: 30 }), 'days');
+  assert.equal(resolveEditDlType({ dlType: 'date', dlDate: '2027-01-02' }), 'date');
+  assert.equal(resolveEditDlType({ dlType: 'weekday', dlWeekday: 1 }), 'weekday');
+  assert.equal(resolveEditDlType(null), 'date');
+
+  // Legacy days task without dlDate gets migrated and then resolves to date
+  const legacy = { dlType: 'days', dlDays: 30, createdAt: '2026-12-01T00:00:00.000Z' };
+  assert.equal(migrateDaysDeadline(legacy), true);
+  assert.ok(legacy.dlDate);
+  assert.equal(resolveEditDlType(legacy), 'date');
 });

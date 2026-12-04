@@ -1,4 +1,4 @@
-const CACHE = 'gtm-v4.1';
+const CACHE = 'gtm-v4.2';
 const ASSETS = [
   './',
   './index.html',

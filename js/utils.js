@@ -281,6 +281,14 @@ export function migrateDaysDeadline(t) {
   return true;
 }
 
+// タスク編集モーダルで初期選択する期限タイプを返す
+// 「〇日後」(days) は実期限日(dlDate)を保持したまま「日付指定」(date) として編集する
+export function resolveEditDlType(t) {
+  if (!t) return 'date';
+  if (t.dlType === 'days' && t.dlDate) return 'date';
+  return t.dlType || 'date';
+}
+
 export function isRepeat(t) {
   return ['weekday', 'monthday', 'interval', 'weeks'].includes(t.dlType);
 }
