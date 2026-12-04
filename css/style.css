@@ -1173,11 +1173,247 @@ button, input, select, textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .dl-area .form-group:last-child {
   margin-bottom: 0;
+}
+
+/* Streamlined Deadline Section */
+.dl-section {
+  margin-bottom: 12px;
+}
+
+.dl-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.dl-section-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.dl-mode-seg {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  gap: 2px;
+}
+
+.dl-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dl-mode-btn:hover {
+  color: var(--text);
+}
+
+.dl-mode-btn.active {
+  background: var(--surface);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-xs);
+}
+
+.dl-once-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dl-once-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.dl-once-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.dl-once-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(105px, 0.9fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.dl-once-inputs input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dl-offset-inputs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dl-unit-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl-unit-field input {
+  min-width: 0;
+  flex: 1;
+}
+
+.dl-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.dl-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Repeat Mode */
+.repeat-type-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.repeat-pill {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.repeat-pill:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.repeat-pill.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.dl-repeat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.dl-repeat-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.dl-repeat-inputs .form-group {
+  flex: 1 1 110px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.dl-repeat-time-group {
+  flex: 0 1 124px;
+  min-width: 110px;
+  margin-bottom: 0;
+}
+
+.dl-repeat-grid input,
+.dl-repeat-grid select {
+  background: var(--surface);
+}
+
+.dl-carry-over {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Optional Field Chips & Panels */
+.opt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.opt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: var(--radius-full);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.opt-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.opt-chip.active,
+.opt-chip.has-value {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.opt-panel {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+}
+
+.opt-panel .form-group {
+  margin-bottom: 0;
+}
+
+.opt-panel input,
+.opt-panel textarea {
+  background: var(--surface);
 }
 
 /* Master List & Color/Icon Picker */

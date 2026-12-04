@@ -49,7 +49,12 @@ import {
   checkAutoDelAndReset,
   renderTasks,
   renderDone,
-  renderDlInputs,
+  setModalDlMode,
+  setModalRepeatType,
+  syncOnceFromDate,
+  syncOnceFromOffset,
+  toggleOptionalPanel,
+  updateOptionalChipStates,
   openTaskModal,
   saveTask,
   deleteTask,
@@ -467,8 +472,26 @@ function bindEvents() {
     openTaskModal(null, state.selectedCalDate || todayStr());
   });
 
-  // Task Modal (deadline type, subtasks, templates)
-  document.getElementById('inDlType').addEventListener('change', () => renderDlInputs());
+  // Task Modal (deadline mode, repeat type, dual sync, optional chips, subtasks, templates)
+  document.getElementById('dlModeSeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dl-mode]');
+    if (btn) setModalDlMode(btn.dataset.dlMode);
+  });
+  document.getElementById('repeatTypePills').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-repeat-type]');
+    if (btn) setModalRepeatType(btn.dataset.repeatType);
+  });
+  document.getElementById('dl_date').addEventListener('input', syncOnceFromDate);
+  document.getElementById('dl_time').addEventListener('input', syncOnceFromDate);
+  document.getElementById('dl_days').addEventListener('input', syncOnceFromOffset);
+  document.getElementById('dl_hours').addEventListener('input', syncOnceFromOffset);
+  document.getElementById('optChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-opt-toggle]');
+    if (btn) toggleOptionalPanel(btn.dataset.optToggle);
+  });
+  document.getElementById('inMemo').addEventListener('input', updateOptionalChipStates);
+  document.getElementById('inStartDate').addEventListener('input', updateOptionalChipStates);
+  document.getElementById('inStartTime').addEventListener('input', updateOptionalChipStates);
   document.getElementById('saveTaskBtn').addEventListener('click', saveTask);
   document.getElementById('addSubtaskBtn').addEventListener('click', addModalSubtask);
   document.getElementById('inNewSubtask').addEventListener('keydown', (e) => {

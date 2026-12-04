@@ -11,6 +11,8 @@ import {
   isTaskUpcoming,
   migrateDaysDeadline,
   resolveEditDlType,
+  calcDeadlineFromOffset,
+  calcOffsetFromDeadline,
   ensureMasterIds,
   getMasterForTask,
   calcCompletionStats,
@@ -152,3 +154,48 @@ test('resolveEditDlType: opens days task as date to prevent deadline reset on ed
   assert.ok(legacy.dlDate);
   assert.equal(resolveEditDlType(legacy), 'date');
 });
+
+test('calcDeadlineFromOffset: converts days and optional hours to date and time', () => {
+  const now = new Date(2026, 11, 3, 16, 30, 0); // 2026-12-03 16:30
+
+  // Days only (hours omitted -> deadlineTime stays empty)
+  assert.deepEqual(calcDeadlineFromOffset(12, '', now), {
+    dlDate: '2026-12-15',
+    deadlineTime: '',
+  });
+
+  // Days + hours (same day)
+  assert.deepEqual(calcDeadlineFromOffset(12, 5, now), {
+    dlDate: '2026-12-15',
+    deadlineTime: '21:30',
+  });
+
+  // Days + hours crossing midnight
+  assert.deepEqual(calcDeadlineFromOffset(1, 10, now), {
+    dlDate: '2026-12-05',
+    deadlineTime: '02:30',
+  });
+});
+
+test('calcOffsetFromDeadline: converts date and optional time to days and hours', () => {
+  const now = new Date(2026, 11, 3, 16, 30, 0); // 2026-12-03 16:30
+
+  // Date only (time omitted -> hours stays empty)
+  assert.deepEqual(calcOffsetFromDeadline('2026-12-15', '', now), {
+    days: 12,
+    hours: '',
+  });
+
+  // Date + time
+  assert.deepEqual(calcOffsetFromDeadline('2026-12-15', '21:30', now), {
+    days: 12,
+    hours: 5,
+  });
+
+  // Past date + time clamps to 0
+  assert.deepEqual(calcOffsetFromDeadline('2026-12-01', '04:00', now), {
+    days: 0,
+    hours: 0,
+  });
+});
+

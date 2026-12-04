@@ -289,6 +289,43 @@ export function resolveEditDlType(t) {
   return t.dlType || 'date';
 }
 
+// 「あと〇日・〇時間」から期限日(YYYY-MM-DD)と任意時刻(HH:MM)を算出
+export function calcDeadlineFromOffset(days, hours, now = new Date()) {
+  const hasDays = days !== '' && days !== null && days !== undefined;
+  const hasHours = hours !== '' && hours !== null && hours !== undefined;
+  if (!hasDays && !hasHours) {
+    return { dlDate: toDateStr(now), deadlineTime: '' };
+  }
+  const dVal = hasDays ? Math.max(0, parseInt(days, 10) || 0) : 0;
+  if (hasHours) {
+    const hVal = Math.max(0, parseInt(hours, 10) || 0);
+    const target = new Date(now.getTime() + (dVal * 24 + hVal) * 3600000);
+    const hh = String(target.getHours()).padStart(2, '0');
+    const mm = String(target.getMinutes()).padStart(2, '0');
+    return { dlDate: toDateStr(target), deadlineTime: `${hh}:${mm}` };
+  }
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dVal);
+  return { dlDate: toDateStr(target), deadlineTime: '' };
+}
+
+// 期限日(YYYY-MM-DD)と任意時刻(HH:MM)から「あと〇日・〇時間」を算出
+export function calcOffsetFromDeadline(dateStr, timeStr = '', now = new Date()) {
+  if (!dateStr) return { days: '', hours: '' };
+  if (timeStr && typeof timeStr === 'string' && timeStr.includes(':')) {
+    const diffMs = deadlineDiff(dateStr, timeStr, now);
+    if (diffMs === null) return { days: '', hours: '' };
+    if (diffMs <= 0) return { days: 0, hours: 0 };
+    const days = Math.floor(diffMs / 86400000);
+    const hours = Math.floor((diffMs % 86400000) / 3600000);
+    return { days, hours };
+  }
+  const today = parseDate(toDateStr(now));
+  const target = parseDate(dateStr);
+  if (!today || !target) return { days: '', hours: '' };
+  const diffDays = Math.round((target.getTime() - today.getTime()) / 86400000);
+  return { days: Math.max(0, diffDays), hours: '' };
+}
+
 export function isRepeat(t) {
   return ['weekday', 'monthday', 'interval', 'weeks'].includes(t.dlType);
 }

@@ -242,48 +242,105 @@
         <input type="text" id="inEvent" placeholder="例: デイリー消化、期間限定イベント">
       </div>
     </div>
-    <div class="form-group">
-      <label for="inDlType">期限の種類</label>
-      <select id="inDlType">
-        <option value="date">日付指定</option>
-        <option value="days">〇日後</option>
-        <option value="weekday">曜日（繰り返し）</option>
-        <option value="monthday">月の日付（繰り返し）</option>
-        <option value="interval">〇日毎（繰り返し）</option>
-        <option value="weeks">〇週間毎（繰り返し）</option>
-      </select>
+
+    <!-- 期限セクション -->
+    <div class="form-group dl-section">
+      <div class="dl-section-head">
+        <span class="dl-section-label">期限</span>
+        <div class="dl-mode-seg" id="dlModeSeg" role="tablist" aria-label="期限の種別">
+          <button type="button" class="dl-mode-btn active" data-dl-mode="once" role="tab" aria-selected="true">1回のみ</button>
+          <button type="button" class="dl-mode-btn" data-dl-mode="repeat" role="tab" aria-selected="false">繰り返し</button>
+        </div>
+      </div>
+
+      <!-- 1回のみモード -->
+      <div class="dl-area" id="dlOnceArea">
+        <div class="dl-once-grid">
+          <div class="dl-once-row">
+            <span class="dl-once-tag">日付</span>
+            <div class="dl-once-inputs">
+              <input type="date" id="dl_date" aria-label="期限日">
+              <input type="time" id="dl_time" class="dl-time-input" aria-label="期限時刻（任意）" title="時刻（任意・未入力ならマスタ設定を使用）">
+            </div>
+          </div>
+          <div class="dl-once-row">
+            <span class="dl-once-tag">あと</span>
+            <div class="dl-once-inputs dl-offset-inputs">
+              <div class="dl-unit-field">
+                <input type="number" id="dl_days" min="0" placeholder="0" aria-label="あと何日">
+                <span class="dl-unit">日</span>
+              </div>
+              <div class="dl-unit-field">
+                <input type="number" id="dl_hours" min="0" max="999" placeholder="任意" aria-label="あと何時間（任意）">
+                <span class="dl-unit">時間</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dl-hint">※ 時刻・時間が未入力の場合はマスタの期限時刻が適用されます</div>
+      </div>
+
+      <!-- 繰り返しモード -->
+      <div class="dl-area" id="dlRepeatArea" style="display:none">
+        <div class="repeat-type-pills" id="repeatTypePills" role="tablist" aria-label="繰り返し種類">
+          <button type="button" class="repeat-pill active" data-repeat-type="weekday" role="tab" aria-selected="true">毎週</button>
+          <button type="button" class="repeat-pill" data-repeat-type="monthday" role="tab" aria-selected="false">毎月</button>
+          <button type="button" class="repeat-pill" data-repeat-type="interval" role="tab" aria-selected="false">〇日毎</button>
+          <button type="button" class="repeat-pill" data-repeat-type="weeks" role="tab" aria-selected="false">〇週毎</button>
+        </div>
+        <div class="dl-repeat-grid">
+          <div id="dlRepeatInputs" class="dl-repeat-inputs"></div>
+          <div class="form-group dl-repeat-time-group">
+            <label for="dl_repeat_time">時刻（任意）</label>
+            <input type="time" id="dl_repeat_time" title="時刻（任意・未入力ならマスタ設定を使用）">
+          </div>
+        </div>
+        <label class="chk-item dl-carry-over" id="carryOverRow">
+          <input type="checkbox" id="inCarryOver">
+          <span>未完了なら期限超過として持ち越す（自動スキップしない）</span>
+        </label>
+      </div>
     </div>
-    <div class="dl-area" id="dlArea"></div>
-    <label class="chk-item" id="carryOverRow" style="display:none;margin-top:8px">
-      <input type="checkbox" id="inCarryOver">
-      <span>未完了なら期限超過として持ち越す（自動スキップしない）</span>
-    </label>
-    <div class="frow" style="margin-top:12px">
+
+    <!-- 任意項目チップ -->
+    <div class="opt-chips" id="optChips">
+      <button type="button" class="opt-chip" data-opt-toggle="memo" id="chipMemo">＋ メモを追加</button>
+      <button type="button" class="opt-chip" data-opt-toggle="subtasks" id="chipSubtasks">＋ サブタスクを追加</button>
+      <button type="button" class="opt-chip" data-opt-toggle="start" id="chipStart">＋ 開始日を設定</button>
+    </div>
+
+    <!-- 展開される任意項目パネル -->
+    <div class="opt-panel" id="optPanelMemo" style="display:none">
       <div class="form-group">
-        <label for="inDeadlineTime">期限時刻の上書き（任意）</label>
-        <input type="time" id="inDeadlineTime">
+        <label for="inMemo">メモ</label>
+        <textarea id="inMemo" rows="2" placeholder="報酬や進捗メモなど"></textarea>
       </div>
+    </div>
+
+    <div class="opt-panel" id="optPanelSubtasks" style="display:none">
       <div class="form-group">
-        <label for="inStartDate">開始予定日（開催前・任意）</label>
-        <input type="date" id="inStartDate">
-      </div>
-      <div class="form-group" style="max-width:110px">
-        <label for="inStartTime">開始時刻</label>
-        <input type="time" id="inStartTime">
+        <label for="inNewSubtask">サブタスク（チェックリスト）</label>
+        <div class="subtask-input-row">
+          <input type="text" id="inNewSubtask" placeholder="例: スタミナ消化、ショップ交換">
+          <button type="button" class="btn btn-soft-primary btn-sm" id="addSubtaskBtn">追加</button>
+        </div>
+        <div id="modalSubtaskList" class="modal-subtask-list"></div>
       </div>
     </div>
-    <div class="form-group">
-      <label for="inNewSubtask">サブタスク（チェックリスト・任意）</label>
-      <div class="subtask-input-row">
-        <input type="text" id="inNewSubtask" placeholder="例: スタミナ消化、ショップ交換">
-        <button type="button" class="btn btn-soft-primary btn-sm" id="addSubtaskBtn">追加</button>
+
+    <div class="opt-panel" id="optPanelStart" style="display:none">
+      <div class="frow">
+        <div class="form-group">
+          <label for="inStartDate">開始予定日（開催前）</label>
+          <input type="date" id="inStartDate">
+        </div>
+        <div class="form-group" style="max-width:130px">
+          <label for="inStartTime">開始時刻（任意）</label>
+          <input type="time" id="inStartTime">
+        </div>
       </div>
-      <div id="modalSubtaskList" class="modal-subtask-list"></div>
     </div>
-    <div class="form-group">
-      <label for="inMemo">メモ（任意）</label>
-      <textarea id="inMemo" rows="2" placeholder="報酬や進捗メモなど"></textarea>
-    </div>
+
     <div class="frow" style="margin-top:16px">
       <button type="button" class="btn btn-ghost" data-close-modal="taskModal">キャンセル</button>
       <button type="button" class="btn btn-primary" id="saveTaskBtn" style="flex:2">保存</button>

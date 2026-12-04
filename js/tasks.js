@@ -20,6 +20,8 @@ import {
   isTaskUpcoming,
   migrateDaysDeadline,
   resolveEditDlType,
+  calcDeadlineFromOffset,
+  calcOffsetFromDeadline,
   isRepeat,
   calcNext,
   getDeadline,
@@ -583,58 +585,103 @@ export function doneCardHTML(c) {
 }
 
 // ================================================================
-// タスクモーダル（期限時刻上書き・開始予定日・持ち越し・サブタスク・テンプレート）
+// タスクモーダル（1回/繰り返し切替・日付⇔日数時間連動・任意項目チップ・テンプレート）
 // ================================================================
-export function renderDlInputs(presetDate = null) {
-  const type = document.getElementById('inDlType').value;
-  const area = document.getElementById('dlArea');
+let modalDlMode = 'once'; // 'once' | 'repeat'
+let modalRepeatType = 'weekday'; // 'weekday' | 'monthday' | 'interval' | 'weeks'
+let modalPresetDate = null;
+const modalOptOpen = { memo: false, subtasks: false, start: false };
+
+function getActiveDlType() {
+  return modalDlMode === 'repeat' ? modalRepeatType : 'date';
+}
+
+function getActiveDeadlineTime() {
+  const id = modalDlMode === 'repeat' ? 'dl_repeat_time' : 'dl_time';
+  const el = document.getElementById(id);
+  return el ? el.value.trim() || undefined : undefined;
+}
+
+function applyModalDlModeUI() {
+  document.querySelectorAll('#dlModeSeg [data-dl-mode]').forEach((btn) => {
+    const active = btn.dataset.dlMode === modalDlMode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const onceArea = document.getElementById('dlOnceArea');
+  const repeatArea = document.getElementById('dlRepeatArea');
+  if (onceArea) onceArea.style.display = modalDlMode === 'once' ? 'block' : 'none';
+  if (repeatArea) repeatArea.style.display = modalDlMode === 'repeat' ? 'block' : 'none';
+
+  document.querySelectorAll('#repeatTypePills [data-repeat-type]').forEach((btn) => {
+    const active = btn.dataset.repeatType === modalRepeatType;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+}
+
+export function setModalDlMode(mode) {
+  if (mode !== 'once' && mode !== 'repeat') return;
+  if (modalDlMode === mode) return;
+  const onceTimeEl = document.getElementById('dl_time');
+  const repTimeEl = document.getElementById('dl_repeat_time');
+  if (mode === 'repeat' && onceTimeEl && repTimeEl && !repTimeEl.value && onceTimeEl.value) {
+    repTimeEl.value = onceTimeEl.value;
+  } else if (mode === 'once' && onceTimeEl && repTimeEl && !onceTimeEl.value && repTimeEl.value) {
+    onceTimeEl.value = repTimeEl.value;
+    syncOnceFromDate();
+  }
+  modalDlMode = mode;
+  applyModalDlModeUI();
+  if (mode === 'repeat') {
+    const box = document.getElementById('dlRepeatInputs');
+    if (box && !box.innerHTML) renderRepeatInputs(modalPresetDate);
+  }
+}
+
+export function setModalRepeatType(type) {
+  if (!['weekday', 'monthday', 'interval', 'weeks'].includes(type)) return;
+  modalRepeatType = type;
+  applyModalDlModeUI();
+  renderRepeatInputs(modalPresetDate);
+}
+
+export function renderRepeatInputs(presetDate = null) {
+  const area = document.getElementById('dlRepeatInputs');
+  if (!area) return;
+  const startDefault = presetDate || todayStr();
   let html = '';
 
-  if (type === 'date') {
-    html = `<div class="form-group"><label for="dl_date">期限日</label><input type="date" id="dl_date" value="${h(
-      presetDate || todayStr()
-    )}"></div>`;
-  } else if (type === 'days') {
-    html = `<div class="form-group"><label for="dl_days">今日から何日後？</label><input type="number" id="dl_days" min="0" value="1"></div>`;
-  } else if (type === 'weekday') {
+  if (modalRepeatType === 'weekday') {
     html = `<div class="form-group"><label for="dl_weekday">曜日</label><select id="dl_weekday">${WD.map(
       (d, i) => `<option value="${i}">${d}曜日</option>`
     ).join('')}</select></div>`;
-  } else if (type === 'monthday') {
+  } else if (modalRepeatType === 'monthday') {
     html = `<div class="form-group"><label for="dl_monthday">月の日付</label><select id="dl_monthday">${Array.from(
       { length: 31 },
       (_, i) => `<option value="${i + 1}">${i + 1}日</option>`
     ).join('')}<option value="0">末日</option></select></div>`;
-  } else if (type === 'interval') {
-    html = `<div class="form-group"><label for="dl_interval">繰り返し間隔（日数）</label><input type="number" id="dl_interval" min="1" value="7"></div>
+  } else if (modalRepeatType === 'interval') {
+    html = `<div class="form-group"><label for="dl_interval">間隔（日数）</label><input type="number" id="dl_interval" min="1" value="7"></div>
             <div class="form-group"><label for="dl_start">開始日</label><input type="date" id="dl_start" value="${h(
-              presetDate || todayStr()
+              startDefault
             )}"></div>`;
-  } else if (type === 'weeks') {
-    html = `<div class="form-group"><label for="dl_weeks">繰り返し間隔（週数）</label><input type="number" id="dl_weeks" min="1" value="1"></div>
+  } else if (modalRepeatType === 'weeks') {
+    html = `<div class="form-group"><label for="dl_weeks">間隔（週数）</label><input type="number" id="dl_weeks" min="1" value="1"></div>
             <div class="form-group"><label for="dl_start">開始日</label><input type="date" id="dl_start" value="${h(
-              presetDate || todayStr()
+              startDefault
             )}"></div>`;
   }
   area.innerHTML = html;
 
-  const carryRow = document.getElementById('carryOverRow');
-  if (carryRow) {
-    carryRow.style.display = isRepeat({ dlType: type }) ? 'flex' : 'none';
-  }
-
   if (state.editingId) {
     const t = state.tasks.find((x) => x.id === state.editingId);
-    if (t) restoreDlInputs(t);
+    if (t) restoreRepeatInputs(t);
   }
 }
 
-function restoreDlInputs(t) {
+function restoreRepeatInputs(t) {
   let el;
-  if ((t.dlType === 'date' || t.dlType === 'days') && (el = document.getElementById('dl_date')))
-    el.value = t.dlDate || '';
-  if (t.dlType === 'days' && (el = document.getElementById('dl_days')))
-    el.value = t.dlDays != null ? t.dlDays : 1;
   if (t.dlType === 'weekday' && (el = document.getElementById('dl_weekday')))
     el.value = t.dlWeekday != null ? t.dlWeekday : 0;
   if (t.dlType === 'monthday' && (el = document.getElementById('dl_monthday')))
@@ -646,6 +693,78 @@ function restoreDlInputs(t) {
   if (t.dlType === 'weeks') {
     if ((el = document.getElementById('dl_weeks'))) el.value = t.dlWeeks || 1;
     if ((el = document.getElementById('dl_start'))) el.value = t.dlStart || todayStr();
+  }
+}
+
+export function syncOnceFromDate() {
+  const dateEl = document.getElementById('dl_date');
+  const timeEl = document.getElementById('dl_time');
+  const daysEl = document.getElementById('dl_days');
+  const hoursEl = document.getElementById('dl_hours');
+  if (!dateEl || !timeEl || !daysEl || !hoursEl) return;
+  const { days, hours } = calcOffsetFromDeadline(dateEl.value, timeEl.value);
+  daysEl.value = days === '' ? '' : String(days);
+  hoursEl.value = hours === '' ? '' : String(hours);
+}
+
+export function syncOnceFromOffset() {
+  const dateEl = document.getElementById('dl_date');
+  const timeEl = document.getElementById('dl_time');
+  const daysEl = document.getElementById('dl_days');
+  const hoursEl = document.getElementById('dl_hours');
+  if (!dateEl || !timeEl || !daysEl || !hoursEl) return;
+  const { dlDate, deadlineTime } = calcDeadlineFromOffset(daysEl.value, hoursEl.value);
+  dateEl.value = dlDate;
+  timeEl.value = deadlineTime;
+}
+
+export function updateOptionalChipStates() {
+  const memoVal = (document.getElementById('inMemo')?.value || '').trim();
+  const subCount = state.modalSubtasks.length;
+  const startVal =
+    (document.getElementById('inStartDate')?.value || '').trim() ||
+    (document.getElementById('inStartTime')?.value || '').trim();
+
+  const chipMemo = document.getElementById('chipMemo');
+  if (chipMemo) {
+    chipMemo.classList.toggle('active', modalOptOpen.memo);
+    chipMemo.classList.toggle('has-value', Boolean(memoVal));
+    chipMemo.textContent = memoVal ? '✓ メモ' : '＋ メモを追加';
+  }
+  const chipSubtasks = document.getElementById('chipSubtasks');
+  if (chipSubtasks) {
+    chipSubtasks.classList.toggle('active', modalOptOpen.subtasks);
+    chipSubtasks.classList.toggle('has-value', subCount > 0);
+    chipSubtasks.textContent = subCount > 0 ? `✓ サブタスク (${subCount})` : '＋ サブタスクを追加';
+  }
+  const chipStart = document.getElementById('chipStart');
+  if (chipStart) {
+    chipStart.classList.toggle('active', modalOptOpen.start);
+    chipStart.classList.toggle('has-value', Boolean(startVal));
+    chipStart.textContent = startVal ? '✓ 開始日' : '＋ 開始日を設定';
+  }
+}
+
+function renderOptionalPanels() {
+  const map = {
+    memo: 'optPanelMemo',
+    subtasks: 'optPanelSubtasks',
+    start: 'optPanelStart',
+  };
+  Object.entries(map).forEach(([key, panelId]) => {
+    const el = document.getElementById(panelId);
+    if (el) el.style.display = modalOptOpen[key] ? 'block' : 'none';
+  });
+  updateOptionalChipStates();
+}
+
+export function toggleOptionalPanel(key) {
+  if (!(key in modalOptOpen)) return;
+  modalOptOpen[key] = !modalOptOpen[key];
+  renderOptionalPanels();
+  if (modalOptOpen[key]) {
+    const focusMap = { memo: 'inMemo', subtasks: 'inNewSubtask', start: 'inStartDate' };
+    document.getElementById(focusMap[key])?.focus();
   }
 }
 
@@ -667,6 +786,7 @@ export function renderModalSubtasks() {
   if (!box) return;
   if (state.modalSubtasks.length === 0) {
     box.innerHTML = '';
+    updateOptionalChipStates();
     return;
   }
   box.innerHTML = state.modalSubtasks
@@ -677,6 +797,7 @@ export function renderModalSubtasks() {
       </div>`
     )
     .join('');
+  updateOptionalChipStates();
 }
 
 export function addModalSubtask() {
@@ -695,6 +816,7 @@ export function removeModalSubtask(idx) {
 
 export function openTaskModal(taskId = null, presetDate = null) {
   state.editingId = taskId || null;
+  modalPresetDate = presetDate;
   document.getElementById('taskModalTitle').textContent = taskId ? 'タスク編集' : '新規タスク追加';
   const sel = document.getElementById('inTitle');
   const existing = taskId ? state.tasks.find((x) => x.id === taskId) : null;
@@ -702,16 +824,25 @@ export function openTaskModal(taskId = null, presetDate = null) {
 
   document.getElementById('inEvent').value = '';
   document.getElementById('inMemo').value = '';
-  document.getElementById('inDlType').value = 'date';
-  document.getElementById('inDeadlineTime').value = '';
   document.getElementById('inStartDate').value = '';
   document.getElementById('inStartTime').value = '';
   document.getElementById('inCarryOver').checked = false;
   document.getElementById('inNewSubtask').value = '';
   state.modalSubtasks = [];
 
+  modalDlMode = 'once';
+  modalRepeatType = 'weekday';
+  modalOptOpen.memo = false;
+  modalOptOpen.subtasks = false;
+  modalOptOpen.start = false;
+
+  document.getElementById('dl_date').value = presetDate || todayStr();
+  document.getElementById('dl_time').value = '';
+  document.getElementById('dl_repeat_time').value = '';
+  syncOnceFromDate();
+
   renderTemplateSelect();
-  renderDlInputs(presetDate);
+  renderRepeatInputs(presetDate);
 
   if (existing) {
     if (existing.dlType === 'days' && !existing.dlDate) {
@@ -720,18 +851,37 @@ export function openTaskModal(taskId = null, presetDate = null) {
     sel.value = existing.title;
     document.getElementById('inEvent').value = existing.event || '';
     document.getElementById('inMemo').value = existing.memo || '';
-    document.getElementById('inDlType').value = resolveEditDlType(existing);
-    document.getElementById('inDeadlineTime').value = existing.deadlineTime || '';
     document.getElementById('inStartDate').value = existing.startDate || '';
     document.getElementById('inStartTime').value = existing.startTime || '';
     document.getElementById('inCarryOver').checked = Boolean(existing.carryOver);
     state.modalSubtasks = Array.isArray(existing.subtasks)
       ? existing.subtasks.map((s) => ({ ...s }))
       : [];
-    renderDlInputs();
+
+    const editType = resolveEditDlType(existing);
+    if (isRepeat({ dlType: editType })) {
+      modalDlMode = 'repeat';
+      modalRepeatType = editType;
+      document.getElementById('dl_repeat_time').value = existing.deadlineTime || '';
+      document.getElementById('dl_time').value = existing.deadlineTime || '';
+      renderRepeatInputs(presetDate);
+      restoreRepeatInputs(existing);
+    } else {
+      modalDlMode = 'once';
+      document.getElementById('dl_date').value = existing.dlDate || todayStr();
+      document.getElementById('dl_time').value = existing.deadlineTime || '';
+      document.getElementById('dl_repeat_time').value = existing.deadlineTime || '';
+      syncOnceFromDate();
+    }
+
+    modalOptOpen.memo = Boolean(existing.memo);
+    modalOptOpen.subtasks = state.modalSubtasks.length > 0;
+    modalOptOpen.start = Boolean(existing.startDate || existing.startTime);
   }
 
+  applyModalDlModeUI();
   renderModalSubtasks();
+  renderOptionalPanels();
   openModal('taskModal');
 }
 
@@ -741,14 +891,6 @@ function collectDlData(dlType) {
     const v = document.getElementById('dl_date').value;
     if (!v) return { error: '期限日を入力してください' };
     dlData.dlDate = v;
-  } else if (dlType === 'days') {
-    const v = parseInt(document.getElementById('dl_days').value, 10);
-    if (isNaN(v) || v < 0) return { error: '日数を正しく入力してください' };
-    dlData.dlDays = v;
-    const deadlineDate = new Date();
-    deadlineDate.setHours(0, 0, 0, 0);
-    deadlineDate.setDate(deadlineDate.getDate() + v);
-    dlData.dlDate = toDateStr(deadlineDate);
   } else if (dlType === 'weekday') {
     dlData.dlWeekday = parseInt(document.getElementById('dl_weekday').value, 10);
   } else if (dlType === 'monthday') {
@@ -784,8 +926,8 @@ export function saveTask() {
   const masterId = master ? master.id : undefined;
   const event = document.getElementById('inEvent').value.trim();
   const memo = document.getElementById('inMemo').value.trim();
-  const dlType = document.getElementById('inDlType').value;
-  const deadlineTime = document.getElementById('inDeadlineTime').value.trim() || undefined;
+  const dlType = getActiveDlType();
+  const deadlineTime = getActiveDeadlineTime();
   const startDate = document.getElementById('inStartDate').value.trim() || undefined;
   const startTime = document.getElementById('inStartTime').value.trim() || undefined;
   const carryOver = isRepeat({ dlType }) && document.getElementById('inCarryOver').checked;
@@ -884,16 +1026,36 @@ export function applyTemplate(tplId) {
   }
   document.getElementById('inEvent').value = tpl.event || '';
   document.getElementById('inMemo').value = tpl.memo || '';
-  document.getElementById('inDlType').value = tpl.dlType || 'date';
-  document.getElementById('inDeadlineTime').value = tpl.deadlineTime || '';
   document.getElementById('inCarryOver').checked = Boolean(tpl.carryOver);
   state.modalSubtasks = Array.isArray(tpl.subtasks)
     ? tpl.subtasks.map((text) => ({ id: genId(), text, done: false }))
     : [];
 
-  renderDlInputs();
-  restoreDlInputs(tpl);
+  const tplType = tpl.dlType || 'date';
+  if (isRepeat({ dlType: tplType })) {
+    modalDlMode = 'repeat';
+    modalRepeatType = tplType;
+    document.getElementById('dl_repeat_time').value = tpl.deadlineTime || '';
+    renderRepeatInputs(modalPresetDate);
+    restoreRepeatInputs(tpl);
+  } else {
+    modalDlMode = 'once';
+    if (tpl.dlType === 'days' && tpl.dlDays != null) {
+      const { dlDate, deadlineTime } = calcDeadlineFromOffset(tpl.dlDays, null);
+      document.getElementById('dl_date').value = dlDate;
+      document.getElementById('dl_time').value = tpl.deadlineTime || deadlineTime;
+    } else {
+      document.getElementById('dl_date').value = tpl.dlDate || todayStr();
+      document.getElementById('dl_time').value = tpl.deadlineTime || '';
+    }
+    syncOnceFromDate();
+  }
+
+  modalOptOpen.memo = Boolean(tpl.memo);
+  modalOptOpen.subtasks = state.modalSubtasks.length > 0;
+  applyModalDlModeUI();
   renderModalSubtasks();
+  renderOptionalPanels();
   showToast(`テンプレート「${tpl.name}」を読み込みました`, { duration: 2000 });
 }
 
@@ -907,7 +1069,7 @@ export function saveCurrentAsTemplate() {
     return;
   }
 
-  const dlType = document.getElementById('inDlType').value;
+  const dlType = getActiveDlType();
   const { dlData } = collectDlData(dlType);
 
   const tpl = stripUndefined({
@@ -917,7 +1079,7 @@ export function saveCurrentAsTemplate() {
     event,
     memo: document.getElementById('inMemo').value.trim(),
     dlType,
-    deadlineTime: document.getElementById('inDeadlineTime').value.trim() || undefined,
+    deadlineTime: getActiveDeadlineTime(),
     carryOver: isRepeat({ dlType }) && document.getElementById('inCarryOver').checked,
     subtasks: state.modalSubtasks.map((s) => s.text),
     ...(dlData || {}),
